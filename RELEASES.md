@@ -1,6 +1,22 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # Veřejná vydání
 
+## 0.1 alfa 3 — 1. 11. 2026
+
+Základ IngeTrazo 0.6.0: více projektů v kartách, samostatné okno výkresů,
+nové třídění a filtry Prohlížeče, opravy otvorů ve stěnách a importů SKP/DAE.
+Zachovány český profil, 114 vybraných ikon, rozložení a ArchControl.
+Kapátko sleduje aktuální kartu, ASTRA LIVE se při změně projektu ihned odpojí.
+Doplněno 108 českých textů. Nový navigátor podle Archicadu není součástí změny.
+
+Windows ZIP `EnergySketch-0.1-alfa3.zip` je příloha tagu `v0.1.0-alfa.3`.
+Rozbalte jej celý a spusťte EnergySketch.exe; zachovejte `_internal`.
+Odpovídající zdrojový kód nese stejný tag. Jde nadále o alfa verzi.
+Omezení: velmi velké modely mohou být pomalé; upstream eviduje zbytkovou
+plochu při přesném protlačení mírně vychýlených dveří a nepřesnosti kopírování
+velké složité sítě pomocí Ctrl. Výsledky ověření jsou v PUBLICATION.md a
+přiloženém VALIDATION.json; kontrolní součet v SHA256SUMS.txt.
+
 ## 0.1 alfa 2 — 28. 10. 2026
 
 Základ IngeTrazo 0.5.11, nová práce s hladinami, doplněná čeština,

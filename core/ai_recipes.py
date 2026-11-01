@@ -28,7 +28,7 @@ from __future__ import annotations
 #: What is bound in the execution scope. Same names through both doors.
 SCOPE = (
     "V prostředí máš: scene, mesh, selection, groups, layers, "
-    "viewport, QVector3D, Mesh, Group, Edge, Face, bim.")
+    "viewport, QVector3D, Mesh, Group, Edge, Face, Layer, bim.")
 
 #: The one-line builders. Hand-rolling these is the single biggest waste of
 #: turns we have measured — every model that was not told reinvented a
@@ -82,6 +82,10 @@ Pokud g.xform is not None, jde o transformovanou instanci: změň její \
 transformaci namísto společných vrcholů definice.
 - KAMERA: viewport.camera.target/distance/yaw/pitch; úhly jsou v RADIÁNECH. \
 viewport.update(). Přehled celého modelu: viewport.window()._on_zoom_extents().
+- VÝKRES (list pro tisk, nikoli hladina): c = sheet("Půdorys", paper="A3", landscape=True). \
+Vytvoří list s pohledem, dostupný v kartách výkresů. Smazání: scene.compositions.remove(c).
+- HLADINA: ly = Layer("Stěny"); layers.append(ly); g.layer = "Stěny". \
+Do layers patří objekty Layer, nikoli řetězce.
 - print(...) stručně vypíše ověřená data. Výpis se vrací modelu každý krok.
 Zachovávej existující zóny, materiály a metadata ArchControlu. Neodhaduj \
 energetické vlastnosti U/g jako doložené hodnoty. Při úpravě existujícího \

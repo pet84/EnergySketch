@@ -1720,9 +1720,21 @@ def live_controller(service):
 
         def on_change(self):
             scene = service.app.scene
+            # A project switch invalidates pending replies immediately, before
+            # the next 350 ms tick can run against another document.
+            if self._scene is not None and (scene is not self._scene or scene.plugin_data is not self._document_data or self.source(scene) != self._source):
+                self.disconnect()
+                self.session.status = "Dokument se změnil. Propojte nový model výslovně znovu."
+                self.publish()
             if self._version != scene.content_version:
                 self._version = scene.content_version
                 self.session.dirty()
+
+        def on_close(self, scene):
+            if scene is self._scene:
+                self.disconnect()
+                self.session.status = "Dokument byl zavřen. Nový model propojte výslovně znovu."
+                self.publish()
 
         @Slot()
         def reap(self):
@@ -1738,9 +1750,6 @@ def live_controller(service):
         def tick(self):
             self.reap()
             scene = service.app.scene
-            if self._scene is not None and (scene is not self._scene or scene.plugin_data is not self._document_data or self.source(scene) != self._source):
-                self.disconnect()
-                self.session.status = "Dokument se změnil. Propojte nový model výslovně znovu."
             self.on_change()
             try:
                 request = self.session.next_request(lambda: live_snapshot(scene,self._identities), self.editing(),
@@ -2113,6 +2122,8 @@ def setup_extension(app):
     menu.addSeparator()
     menu.addAction("Importovat .skp se zónami…", service.import_file)
     app.on_document_changed(live.on_change)
+    if hasattr(app, "on_document_closed"):
+        app.on_document_closed(live.on_close)
     app.add_overlay(lambda viewport, painter: north_overlay(app, viewport, painter))
     app.add_overlay(lambda viewport, painter: window_overlay(app, viewport, painter))
     last_report_version = None

@@ -297,7 +297,7 @@ hiddenimports += collect_submodules('plugins.archcontrol')
 datas += [('plugins/energy_basic_tools', 'plugins/energy_basic_tools')]
 hiddenimports += ['PySide6.QtSvg']
 if sys.platform == 'win32':
-    assert (ROOT / 'vendor/native-windows-0511/ingetrazo_core.pyd').is_file(), 'Run scripts/archenergy_fetch_native.py first'
+    assert (ROOT / 'vendor/native-windows-060/ingetrazo_core.pyd').is_file(), 'Run scripts/archenergy_fetch_native.py first'
     hiddenimports += ['ingetrazo_core']
 # The private reader loads physical .py files; do not bundle the writer scaffold.
 from PySide6.QtCore import QLibraryInfo
@@ -316,7 +316,7 @@ for _dependency in ('PySide6', 'PySide6-Essentials', 'PySide6-Addons', 'shiboken
 
 a = Analysis(
     ['energysketch.py'],
-    pathex=[str(ROOT), str(ROOT / 'vendor/native-windows-0511')],
+    pathex=[str(ROOT), str(ROOT / 'vendor/native-windows-060')],
     binaries=_earcut_libs,
     datas=datas,
     hiddenimports=hiddenimports,

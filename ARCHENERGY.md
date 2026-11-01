@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # EnergySketch — návod a stav
 
-Alfa verze 0.1 alfa 2, stav k 28. 10. 2026; základ IngeTrazo 0.5.11. EnergySketch je upravená verze IngeTrazo;
+Alfa verze 0.1 alfa 3, stav k 1. 11. 2026; základ IngeTrazo 0.6.0. EnergySketch je upravená verze IngeTrazo;
 původní autoři zůstávají uvedeni v AUTHORS a licence v LICENSE.
 
 ## Běžná práce
@@ -22,6 +22,14 @@ ikony EnergySketch (44), vlastní SVG (64) a šest návrhů Arrow 2 Telos.
 Existující uložené rozložení se při aktualizaci zachovává. Výchozí rozložení
 lze znovu vyvolat přes **Okno → Obnovit výchozí lišty nástrojů** a
 **Okno → Panely → Obnovit výchozí panely**.
+
+## Více projektů
+
+Soubor → Nový vytvoří další projekt. Každá karta má vlastní model, historii,
+kameru, výkresy a automatické ukládání. Panely ArchControlu a kapátko pracují
+s právě aktivní kartou. Přepnutí nebo zavření propojeného projektu ihned ukončí
+ASTRA LIVE; další model propojte znovu výslovně. Odpověď starého spojení se
+nepřenese do jiné karty. Soubory IGZ z řady 0.5.x lze nadále otevřít.
 
 ## ArchControl
 

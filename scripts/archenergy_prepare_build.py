@@ -19,7 +19,7 @@ def main():
         ("icon=icon,\n)", "icon=icon,\n    version=str(ROOT / 'packaging/energysketch-mcp-version.txt'),\n)", 1),
         ("[*Path('plugins').glob('*.py'),", "[*Path('plugins').rglob('*.py'),", 1),
         ("collect_data_files('openskp')", "collect_data_files('openskp', include_py_files=True)", 1),
-        ("pathex=[str(ROOT)],", "pathex=[str(ROOT), str(ROOT / 'vendor/native-windows-0511')],", 1),
+        ("pathex=[str(ROOT)],", "pathex=[str(ROOT), str(ROOT / 'vendor/native-windows-060')],", 1),
     ]
     for old, new, count in changes:
         if spec.count(old) < count:
@@ -39,7 +39,7 @@ hiddenimports += collect_submodules('plugins.archcontrol')
 datas += [('plugins/energy_basic_tools', 'plugins/energy_basic_tools')]
 hiddenimports += ['PySide6.QtSvg']
 if sys.platform == 'win32':
-    assert (ROOT / 'vendor/native-windows-0511/ingetrazo_core.pyd').is_file(), 'Run scripts/archenergy_fetch_native.py first'
+    assert (ROOT / 'vendor/native-windows-060/ingetrazo_core.pyd').is_file(), 'Run scripts/archenergy_fetch_native.py first'
     hiddenimports += ['ingetrazo_core']
 # The private reader loads physical .py files; do not bundle the writer scaffold.
 from PySide6.QtCore import QLibraryInfo

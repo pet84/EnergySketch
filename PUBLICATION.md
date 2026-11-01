@@ -1,29 +1,25 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
-# Ověření vydání 0.1 alfa 2
+# Ověření vydání 0.1 alfa 3
 
-Datum: **28. 10. 2026**. Základ IngeTrazo v0.5.11. Ověřeno na Windows,
-Python 3.12, samostatné dočasné profily; běžný uživatelský dokument se neměnil.
+Základ IngeTrazo v0.6.0, Windows, Python 3.12. Původní zdroje byly sloučeny
+se zachováním úprav EnergySketch. Pět konfliktů zasáhlo spuštění, hlavní okno,
+rozhraní rozšíření a AI; kombinují nové projektové karty s českým profilem,
+brandingem, modelovacími instrukcemi a kapátkem pro všechny karty.
 
-- Český katalog: **3218 požadovaných, 3220 přeložených položek**, žádné
-  strukturální chyby (kontrola klíčů, hodnot, parametrů a odřádkování).
-- V oddělené veřejné kopii prošlo **35 cílených testů** rozložení, původních
-  akcí/klávesových zkratek, dvousloupcových lišt, obnovy a ArchControlu.
-- Ve vývojovém ověření vyšlo s návratovým kódem 0 celkem **5721 testů**
-  rychlé sady a dalších **132 testů nativního modulu**.
-- Šest dalších dávek skončilo nativní Windows chybou `0xC0000005` po vypsání
-  úspěšných assertions; **nejsou započítány jako úspěšné procesy**. Stejná
-  chyba se reprodukovala také v čistém upstream v0.5.11. Celá sada tedy není zelená.
-- Hotový Windows EXE: kontrola závislostí a rozšíření, skutečné OpenGL vykreslení,
-  Rust jádro, 114 vybraných ikon a přepínání motivu. Jeden souběžný OpenGL
-  pokus selhal nativně; následná samostatná kontrola prošla s návratovým kódem 0.
-- Import modelů, metadata a objemy, IGZ a šest CSV porovnání proti nezávislým
-  referencím prošly. Vstupní modely zůstaly bajtově nezměněné.
-- Zdrojový kód a prostředky běhu se přenášejí z ověřeného sestavení bez změn;
-  veřejné návody a oznámení neobsahují soukromé vývojářské cesty. Součástí
-  publikace nejsou zákaznické modely, exporty, interní historie ani protokoly.
-- Nezměněné Rust jádro pochází z oficiálního Windows archivu IngeTrazo v0.5.11.
-  Jeho SHA-256 i dostupné zdroje uvádí scripts/archenergy_fetch_native.py.
+Český katalog má 3326 požadovaných a 3328 přeložených položek, bez strukturálních
+chyb. Přesné výsledky regresí změněných částí upstreamu, ArchControlu, projektových
+karet a skutečného Windows sestavení uvádí **VALIDATION.json přiložený k vydání**.
+Samotná kontrola překladu nenahrazuje jazykovou revizi a úspěch vybraných regresí
+neznamená úspěch celé upstream sady.
 
-Jde o **alfa verzi**, ne certifikaci produktu ani potvrzení, že prošla celá
-upstream sada. Před převzetím výměr a energetických dat zkontrolujte vlastní
-model a výsledky. Praktická omezení a návod jsou v ARCHENERGY.md.
+Nativní jádro pochází z nezměněného oficiálního archivu IngeTrazo v0.6.0,
+jehož SHA-256 kontroluje scripts/archenergy_fetch_native.py. Zdroje jádra jsou
+v rust/ingetrazo_core. BUILD-MANIFEST.json v balíčku uvádí odpovídající veřejný
+zdrojový commit a součty distribuovaných souborů.
+
+Zákaznické modely, exporty, interní historie, tajné údaje ani lokální diagnostické
+protokoly se nepublikují. Kontroly běží v samostatných dočasných profilech.
+Vstupní modely a otevřené uživatelské dokumenty zůstávají beze změny.
+
+Jde o **alfa verzi**. Známá omezení modelování a praktický návod uvádí
+ARCHENERGY.md a RELEASES.md. Kontrolujte vlastní model a získané výměry.
