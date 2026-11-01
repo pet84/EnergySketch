@@ -7,7 +7,7 @@ Základ IngeTrazo 0.6.0: více projektů v kartách, samostatné okno výkresů,
 nové třídění a filtry Prohlížeče, opravy otvorů ve stěnách a importů SKP/DAE.
 Zachovány český profil, 114 vybraných ikon, rozložení a ArchControl.
 Kapátko sleduje aktuální kartu, ASTRA LIVE se při změně projektu ihned odpojí.
-Doplněno 108 českých textů. Nový navigátor podle Archicadu není součástí změny.
+Doplněno 108 českých textů.
 
 Windows ZIP `EnergySketch-0.1-alfa3.zip` je příloha tagu `v0.1.0-alfa.3`.
 Rozbalte jej celý a spusťte EnergySketch.exe; zachovejte `_internal`.
