@@ -102,7 +102,7 @@ class ArchControlPanel(DeferredReportPanel):
             reports = self._data["reports"]
             lines = [f"EP: {sum(reports['ep'].values()):.2f} m²; CV: {sum(reports['cv'].values()):.2f} m²"]
             for zone in sorted(reports["envelope"].keys() | reports["ab"].keys() | reports["ep"].keys() | reports["cv"].keys()):
-                lines.append(f"{zone}: obálka {reports['envelope'].get(zone, 0):.2f} m²; AB {reports['ab'].get(zone, 0):.2f} m²; EP {reports['ep'].get(zone, 0):.2f} m²; CV {reports['cv'].get(zone, 0):.2f} m²")
+                lines.append(f"{zone}: obálka {reports['envelope'].get(zone, 0):.2f} m²; AB/ZR/VN {reports['ab'].get(zone, 0):.2f} m²; EP {reports['ep'].get(zone, 0):.2f} m²; CV {reports['cv'].get(zone, 0):.2f} m²")
             if "zone_table" in self._data:
                 from .zones import report_text
                 lines.append(report_text(self._data["zone_table"]))

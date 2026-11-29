@@ -81,6 +81,18 @@ def _restore_button(dlg):
                 if box.buttonRole(b) == QDialogButtonBox.ResetRole)
 
 
+def test_the_tab_picture_option_is_saved_and_restored(settings_file):
+    dlg = PreferencesDialog(_Win())
+    assert dlg._hover_picture.isChecked(), "on in a fresh profile"
+    dlg._hover_picture.setChecked(False)
+    dlg.accept()
+    assert _fresh(settings_file).value("tabs/hover_picture") == "0"
+    dlg = PreferencesDialog(_Win())
+    assert not dlg._hover_picture.isChecked()
+    dlg.restore_defaults()
+    assert dlg._hover_picture.isChecked()
+
+
 def test_the_dialog_has_a_restore_defaults_button(settings_file):
     dlg = PreferencesDialog(_Win())
     assert _restore_button(dlg) is dlg._defaults_btn
@@ -193,3 +205,16 @@ def test_the_button_asks_first(settings_file, monkeypatch):
                         lambda *a, **k: QMessageBox.Ok)
     dlg._defaults_btn.click()
     assert dlg._obj_unit.currentData() == "m"
+
+
+def test_every_3d_mouse_action_has_its_own_label(settings_file):
+    """PR #1406 added Orbit Z to ndof.ACTIONS: each entry of a 3D mouse axis
+    list must carry its own name, or "Disabled" lands on Orbit Z."""
+    from core.ndof import ACTIONS
+    dlg = PreferencesDialog(_Win())
+    action, _invert, _speed = next(iter(dlg._ndof_axes.values()))
+    keys = [action.itemData(i) for i in range(action.count())]
+    texts = [action.itemText(i) for i in range(action.count())]
+    assert keys == list(ACTIONS)
+    assert texts[keys.index("disabled")] == "Disabled"
+    assert texts[keys.index("orbit_z")] == "Orbit Z"

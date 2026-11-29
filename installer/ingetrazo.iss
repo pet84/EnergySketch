@@ -15,6 +15,7 @@
 #define MyAppPublisher "Ing. Marco Sumari Tellez"
 #define MyAppURL "https://ingetrazo.com"
 #define MyAppExeName "ingetrazo.exe"
+#define MyAppUserModelID "IngeTrazo.IngeTrazo"
 
 ; MyAppVersion is injected from the build command with /DMyAppVersion=X.Y.Z
 #ifndef MyAppVersion
@@ -103,6 +104,16 @@ Name: "skpdefault"; Description: "{cm:SkpDefault}"; \
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; \
     GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
+[InstallDelete]
+; An update copies the new bundle over the old one, and [Files] only adds
+; and replaces: whatever the new version no longer ships stayed behind.
+; 83 files of earlier releases were found in one upgraded install, among
+; them Qt's OpenSSL TLS backend and libssl that 0.5.9 dropped (#564), so
+; the extension manager still failed its certificate check (#783). The
+; bundle's _internal folder is rebuilt whole by [Files]; nothing of the
+; user's lives there (settings, extensions and autosaves are per-user).
+Type: filesandordirs; Name: "{app}\_internal"
+
 [Files]
 ; The whole PyInstaller one-dir bundle.
 Source: "..\dist\ingetrazo\*"; DestDir: "{app}"; \
@@ -115,11 +126,18 @@ Source: "..\resources\icons\mimetypes\ingetrazo-dae.ico"; DestDir: "{app}"; \
     Flags: ignoreversion
 Source: "..\resources\icons\mimetypes\ingetrazo-skp.ico"; DestDir: "{app}"; \
     Flags: ignoreversion
+; The .igz thumbnail handler (installer\thumbnail, built by its build.cmd):
+; the picture of each document in Explorer and the file dialogs. Explorer
+; may hold it loaded (dllhost.exe) during an upgrade or an uninstall: then
+; it is replaced or removed at the next restart.
+Source: "thumbnail\build\ingetrazo-thumbnail.dll"; DestDir: "{app}"; \
+    Flags: ignoreversion restartreplace uninsrestartdelete
 
 [Icons]
-Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
+Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; \
+    AppUserModelID: "{#MyAppUserModelID}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; \
-    Tasks: desktopicon
+    Tasks: desktopicon; AppUserModelID: "{#MyAppUserModelID}"
 
 [Registry]
 ; ── Hybrid laptops (Intel + NVIDIA/AMD): run on the discrete GPU ─────────────
@@ -134,13 +152,27 @@ Root: HKCU; Subkey: "Software\Microsoft\DirectX\UserGpuPreferences"; \
 ; ── .igz — IngeTrazo's own format: full association + branded document icon ──
 ; Double-click opens the document in IngeTrazo and Explorer shows the .igz icon.
 Root: HKA; Subkey: "Software\Classes\.igz"; ValueType: string; \
-    ValueData: "IngeTrazo.Document"; Flags: uninsdeletevalue
+    ValueData: "IngeTrazo.Document"; Flags: uninsdeletevalue uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.Document"; ValueType: string; \
     ValueData: "{cm:IgzDocument}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\IngeTrazo.Document"; ValueType: string; \
+    ValueName: "AppUserModelID"; ValueData: "{#MyAppUserModelID}"
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.Document\DefaultIcon"; \
     ValueType: string; ValueData: "{app}\ingetrazo-igz.ico,0"
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.Document\shell\open\command"; \
     ValueType: string; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
+; The picture of the model (thumbnail.png inside the .igz) in place of the
+; icon: the thumbnail handler's class, and the ProgID pointing at it. The
+; ShellEx key goes with IngeTrazo.Document (uninsdeletekey above); the class
+; goes with its own key. Never change the CLSID: upgrades must find it.
+Root: HKA; Subkey: "Software\Classes\CLSID\{{78547A98-072B-4C96-98A2-EFE80F7C48FA}"; \
+    ValueType: string; ValueData: "IngeTrazo .igz thumbnail handler"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\CLSID\{{78547A98-072B-4C96-98A2-EFE80F7C48FA}\InprocServer32"; \
+    ValueType: string; ValueData: "{app}\ingetrazo-thumbnail.dll"
+Root: HKA; Subkey: "Software\Classes\CLSID\{{78547A98-072B-4C96-98A2-EFE80F7C48FA}\InprocServer32"; \
+    ValueType: string; ValueName: "ThreadingModel"; ValueData: "Apartment"
+Root: HKA; Subkey: "Software\Classes\IngeTrazo.Document\ShellEx\{{E357FCCD-A995-4576-B01F-234630154E96}"; \
+    ValueType: string; ValueData: "{{78547A98-072B-4C96-98A2-EFE80F7C48FA}"
 
 ; ── .dae / .skp — standard interchange formats: "Open with" only ────────────
 ; We DO NOT take over the default program or the file icon (Windows ties the
@@ -149,29 +181,38 @@ Root: HKA; Subkey: "Software\Classes\IngeTrazo.Document\shell\open\command"; \
 ; each extension's OpenWithProgids list, so IngeTrazo appears in the right-click
 ; "Open with" menu. The ProgId carries the branded icon, which only takes visual
 ; effect if the user later chooses IngeTrazo as the default for these files.
+; Uninstalling undoes the entries last to first, so each extension's own key is
+; listed before what goes inside it, and goes only if nothing else is left there.
+Root: HKA; Subkey: "Software\Classes\.dae"; Flags: uninsdeletekeyifempty
+Root: HKA; Subkey: "Software\Classes\.skp"; Flags: uninsdeletekeyifempty
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.dae"; ValueType: string; \
     ValueData: "{cm:DaeModel}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\IngeTrazo.dae"; ValueType: string; \
+    ValueName: "AppUserModelID"; ValueData: "{#MyAppUserModelID}"
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.dae\DefaultIcon"; \
     ValueType: string; ValueData: "{app}\ingetrazo-dae.ico,0"
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.dae\shell\open\command"; \
     ValueType: string; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\.dae\OpenWithProgids"; \
     ValueType: string; ValueName: "IngeTrazo.dae"; ValueData: ""; \
-    Flags: uninsdeletevalue
+    Flags: uninsdeletevalue uninsdeletekeyifempty
 
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.skp"; ValueType: string; \
     ValueData: "{cm:SkpModel}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\IngeTrazo.skp"; ValueType: string; \
+    ValueName: "AppUserModelID"; ValueData: "{#MyAppUserModelID}"
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.skp\DefaultIcon"; \
     ValueType: string; ValueData: "{app}\ingetrazo-skp.ico,0"
 Root: HKA; Subkey: "Software\Classes\IngeTrazo.skp\shell\open\command"; \
     ValueType: string; ValueData: """{app}\{#MyAppExeName}"" ""%1"""
 Root: HKA; Subkey: "Software\Classes\.skp\OpenWithProgids"; \
     ValueType: string; ValueName: "IngeTrazo.skp"; ValueData: ""; \
-    Flags: uninsdeletevalue
+    Flags: uninsdeletevalue uninsdeletekeyifempty
 ; Optional task: make IngeTrazo the DEFAULT opener for .skp (double-click).
 ; Checked by default — .skp now opens natively (openskp backend). Users who
 ; prefer another program for .skp can untick it; uninstall removes the value
 ; and Windows falls back to the previous handler.
+; The [Code] section below copies the previous thumbnail handler to IngeTrazo.skp.
 Root: HKA; Subkey: "Software\Classes\.skp"; ValueType: string; \
     ValueData: "IngeTrazo.skp"; Tasks: skpdefault; Flags: uninsdeletevalue
 
@@ -179,3 +220,136 @@ Root: HKA; Subkey: "Software\Classes\.skp"; ValueType: string; \
 Filename: "{app}\{#MyAppExeName}"; \
     Description: "{cm:LaunchProgram,{#MyAppName}}"; \
     Flags: nowait postinstall skipifsilent
+
+[Code]
+// Explorer previews a file with the thumbnail handler of its ProgID, so making
+// IngeTrazo.skp the default for .skp hides the previews of the program that
+// owned the extension before (issue #804). IngeTrazo has no .skp handler of its own,
+// so IngeTrazo.skp borrows the one Windows used until now.
+const
+  SkpProgId = 'IngeTrazo.skp';
+  ThumbnailHandlerKey = 'ShellEx\{E357FCCD-A995-4576-B01F-234630154E96}';
+
+  // Where the ProgID that opened .skp before IngeTrazo is kept, to put it
+  // back on uninstall (issue #1268): a value of IngeTrazo.skp's own key.
+  SkpClassKey = 'Software\Classes\.skp';
+  SkpOwnKey = 'Software\Classes\IngeTrazo.skp';
+  PreviousValueName = 'PreviousSkpProgId';
+
+var
+  PreviousSkpProgId: String;
+  // The default of .skp in the root this install writes to (HKA), which is
+  // the one the uninstaller deletes: HKCR also shows the other root's.
+  PreviousOwnRootProgId: String;
+  // Read by the uninstaller before IngeTrazo.skp's key goes.
+  ProgIdToRestore: String;
+
+function ReadThumbnailHandler(const Owner: String; var Clsid: String): Boolean;
+begin
+  Result := False;
+  if Owner <> '' then
+    if RegQueryStringValue(HKCR, Owner + '\' + ThumbnailHandlerKey, '', Clsid) then
+      Result := Clsid <> '';
+end;
+
+// The programs Windows offers for .skp: the one that owned it before may be
+// only there once another install of IngeTrazo has the default — a copy for
+// one user over the one for the whole machine found IngeTrazo.skp as the
+// previous ProgID and skipped it, and the previews of the other program were
+// not borrowed. Its ProgID is named in any of three places: the ProgIDs
+// .skp's OpenWithProgids lists, the keys under .skp (a program's ShellNew
+// goes there), and the list Explorer keeps of what opened .skp (seen on the
+// minipc, 11-11: only the last two named it).
+function HandlerOfAny(const Root: Integer; const Key: String; const Values: Boolean;
+                      var Clsid: String): Boolean;
+var
+  Names: TArrayOfString;
+  Listed: Boolean;
+  I: Integer;
+begin
+  Result := False;
+  if Values then
+    Listed := RegGetValueNames(Root, Key, Names)
+  else
+    Listed := RegGetSubkeyNames(Root, Key, Names);
+  if Listed then
+    for I := 0 to GetArrayLength(Names) - 1 do
+      if (not Result) and (Names[I] <> '') and (CompareText(Names[I], SkpProgId) <> 0)
+         and (CompareText(Names[I], 'OpenWithProgids') <> 0)
+         and (CompareText(Names[I], 'OpenWithList') <> 0)
+         and (CompareText(Names[I], 'ShellEx') <> 0)
+         and (CompareText(Names[I], 'ShellNew') <> 0) then
+        Result := ReadThumbnailHandler(Names[I], Clsid);
+end;
+
+function ReadOpenWithHandler(var Clsid: String): Boolean;
+begin
+  Result := HandlerOfAny(HKCR, '.skp\OpenWithProgids', True, Clsid);
+  if not Result then
+    Result := HandlerOfAny(HKCR, '.skp', False, Clsid);
+  if not Result then
+    Result := HandlerOfAny(HKCU,
+      'Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.skp\OpenWithProgids',
+      True, Clsid);
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Clsid: String;
+  Found: Boolean;
+begin
+  if CurStep = ssInstall then
+  begin
+    // Before [Registry] replaces the default of .skp.
+    if not RegQueryStringValue(HKCR, '.skp', '', PreviousSkpProgId) then
+      PreviousSkpProgId := '';
+    if not RegQueryStringValue(HKA, SkpClassKey, '', PreviousOwnRootProgId) then
+      PreviousOwnRootProgId := '';
+  end
+  else if CurStep = ssPostInstall then
+  begin
+    // An upgrade finds IngeTrazo.skp as the previous ProgID: it is not a source.
+    if CompareText(PreviousSkpProgId, SkpProgId) = 0 then
+      PreviousSkpProgId := '';
+    Found := ReadThumbnailHandler(PreviousSkpProgId, Clsid);
+    if not Found then
+      Found := ReadThumbnailHandler('.skp', Clsid);
+    if not Found then
+      Found := ReadThumbnailHandler('SystemFileAssociations\.skp', Clsid);
+    if not Found then
+      Found := ReadOpenWithHandler(Clsid);
+    // The key is deleted with IngeTrazo.skp (uninsdeletekey) on uninstall.
+    if Found then
+      RegWriteStringValue(HKA, 'Software\Classes\' + SkpProgId + '\' + ThumbnailHandlerKey, '', Clsid);
+    // Remember who opened .skp in this root, to hand it back on uninstall.
+    // An upgrade finds IngeTrazo.skp there and keeps what the first install
+    // wrote down.
+    if WizardIsTaskSelected('skpdefault') and (PreviousOwnRootProgId <> '')
+       and (CompareText(PreviousOwnRootProgId, SkpProgId) <> 0) then
+      RegWriteStringValue(HKA, SkpOwnKey, PreviousValueName, PreviousOwnRootProgId);
+  end;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  Current: String;
+begin
+  if CurUninstallStep = usUninstall then
+  begin
+    // Before the uninstaller deletes IngeTrazo.skp's key.
+    if not RegQueryStringValue(HKA, SkpOwnKey, PreviousValueName, ProgIdToRestore) then
+      ProgIdToRestore := '';
+  end
+  else if CurUninstallStep = usPostUninstall then
+  begin
+    // .skp left without a default, or still pointing at IngeTrazo: back to
+    // the program that had it. Anything the user chose since is left alone.
+    if ProgIdToRestore <> '' then
+    begin
+      if not RegQueryStringValue(HKA, SkpClassKey, '', Current) then
+        Current := '';
+      if (Current = '') or (CompareText(Current, SkpProgId) = 0) then
+        RegWriteStringValue(HKA, SkpClassKey, '', ProgIdToRestore);
+    end;
+  end;
+end;

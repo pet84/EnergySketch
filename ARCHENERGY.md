@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # EnergySketch — návod a stav
 
-Alfa verze 0.1 alfa 3, stav k 1. 11. 2026; základ IngeTrazo 0.6.0. EnergySketch je upravená verze IngeTrazo;
+Alfa verze 0.1 alfa 4, stav k 29. 11. 2026; základ IngeTrazo 0.6.4.2. EnergySketch je upravená verze IngeTrazo;
 původní autoři zůstávají uvedeni v AUTHORS a licence v LICENSE.
 
 ## Běžná práce
@@ -81,14 +81,23 @@ využít své přihlášení/předplatné podle podmínek poskytovatele.
 1. V cílovém dokumentu zapněte **AI → Propojení AI (MCP) → Spustit propojení**.
 2. Připojte důvěryhodného MCP klienta. Pomocníka EnergySketch-mcp.exe spouští klient;
    u zdrojového spuštění použijte příkaz zobrazený aplikací.
-3. Nechte klienta nejprve přečíst stav modelu. Pro pokusy otevřete nový dokument.
+3. Nechte klienta zavolat `list_documents`, výslovně vybrat `document_id` a přečíst stav modelu. Pro pokusy otevřete nový dokument.
 
 Most standardně poslouchá pouze na `127.0.0.1:4763`. Nástroj run_python provádí
 Python uvnitř aplikace; připojujte důvěryhodného klienta. U více oken zapněte most
-pouze v cílovém dokumentu. Nástroje jsou query_model, run_python, screenshot,
-undo a redo. ASTRA LIVE tento MCP pomocník nepotřebuje.
+v požadovaných oknech. Nástroje vždy adresují zvolený dokument. K dispozici jsou
+pojmenované nástroje pro model, kameru, materiály, výkazy a soubory i query_model,
+run_python, screenshot, undo a redo. `--no_mcp_python` vypíná run_python.
+MCP používá UTF-8 a podporuje také režim bez okna. ASTRA LIVE tento MCP pomocník nepotřebuje.
 Kódy stran nativního house jsou anglické: **N = sever, S = jih, W = západ, E = východ**.
 Osa +Y je výchozí sever; orientaci otočeného importu je nutné ověřit.
+
+## Novinky základu 0.6.4.2
+
+Dynamické komponenty a pole kopií, import mračen bodů LAS/PLY/XYZ, výběr lasem,
+kreslicí mřížka, 360° obrázky a panoramata, výkaz modelu a export USD.
+Přepracované nativní výpočty Rust a opravy importu složek hladin ze SKP.
+ArchControl, tři CSV exporty, vlastní rozložení a zvolené ikony zůstávají.
 
 ## Přebírání nových verzí
 

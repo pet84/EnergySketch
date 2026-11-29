@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
     QToolButton, QHeaderView,
     QAbstractItemView,
 )
-from .core import UN_VALUES
+from .core import UN_VALUES, NON_ENVELOPE_TYPES
 from .exports import RP_CATALOG, RP_FIELDS, read_rp
 from .materials import TYPES, WINDOW_TYPES, RP_CHOICES, RECOMMENDED_COLORS, next_free_number
 from views.color_dialog import get_color
@@ -158,13 +158,16 @@ class MaterialDialog(QDialog):
 
     def type_changed(self, *_args, reset=True):
         typ = self.typ.currentData()
-        normal = typ not in {"EP", "CV", "AB"}
-        self.variant.setEnabled(normal)
+        normal = typ not in NON_ENVELOPE_TYPES | {"EP", "CV"}
+        self.variant.setEnabled(typ not in {"EP", "CV", "AB"})
         self.u.setEnabled(normal)
         self.un.setText(str(UN_VALUES.get(typ, "—")))
         self.g.setEnabled(typ in WINDOW_TYPES)
         self.glazing.setEnabled(typ in WINDOW_TYPES)
+        self.insulation_changed()
         self.info.setText("Adiabatická hranice nevstupuje do obálky ani do Energie CSV." if typ == "AB" else
+                          "Zrcadlo – skladbu nese protější strana rozhraní, nevstupuje do obálky ani do exportu Energie." if typ == "ZR" else
+                          "Vnitřní plocha – mimo výpočet, nevstupuje do obálky ani do exportu Energie." if typ == "VN" else
                           "Typy STR5/SNT5 původní Ruby parser nerozpoznává. Jejich kompatibilita exportu není zaručena." if typ in {"STR5", "SNT5"} else "")
         if reset:
             self.base_color = QColor(*RECOMMENDED_COLORS.get(typ, RECOMMENDED_COLORS["_default"]))
@@ -186,7 +189,10 @@ class MaterialDialog(QDialog):
         combo.setCurrentIndex(max(0, combo.findData(old)))
 
     def insulation_changed(self, *_args):
-        enabled = self.rp["lze_zateplit"].currentData() != "Ne"
+        normal = self.typ.currentData() not in NON_ENVELOPE_TYPES
+        for combo in self.rp.values():
+            combo.setEnabled(normal)
+        enabled = normal and self.rp["lze_zateplit"].currentData() != "Ne"
         for field in ("etapa", "klient"):
             self.rp[field].setEnabled(enabled)
 

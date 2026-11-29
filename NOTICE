@@ -19,3 +19,6 @@ schválené rozložení a sada 114 ikon (44 původních, 64 Codex SVG, 6 Arrow 2
 Aktualizace 1. 11. 2026: základ IngeTrazo 0.6.0, izolované projekty v kartách,
 kapátko v každém projektu, životnost ASTRA LIVE při přepnutí/zavření karty
 a 108 doplněných českých textů.
+
+Aktualizace 29. 11. 2026: základ IngeTrazo 0.6.4.2, nové Rust jádro,
+doplněné české texty a zachovaná integrace ArchControlu.

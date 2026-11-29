@@ -5,9 +5,9 @@ EnergySketch je odvozená upravená verze IngeTrazo.
 
 - Původní projekt: https://github.com/ingelibre/ingetrazo
 - Původní autor: Marco Sumari Tellez a přispěvatelé uvedení v AUTHORS.
-- Základ tohoto snímku: IngeTrazo **v0.6.0**, commit `e61132a7f8a098ca77fb6b0e7cac488c1bd410cb` (1. 11. 2026).
+- Základ tohoto snímku: IngeTrazo **v0.6.4.2**, commit `65e2ed8de377faa1909a379b4932050b2ba8e508` (29. 11. 2026).
 - Úpravy a integrace ArchControlu: © 2026 ArchEnergy s.r.o.
-- První veřejný snímek: 19. 10. 2026; aktualizace: 1. 11. 2026.
+- První veřejný snímek: 19. 10. 2026; aktualizace: 29. 11. 2026.
 
 Veřejná historie začíná čistým snímkem aktuálních zdrojů. Interní historie obsahuje
 také zákaznické podklady a měření; nepřenáší se do veřejného repozitáře.

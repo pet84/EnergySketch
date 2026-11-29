@@ -181,7 +181,9 @@ def toolbar_theme_check(window, folder):
             theme.apply_theme(app, new_mode)
             theme.apply_accent(app)
             QApplication.processEvents()
-            ink = app.palette().windowText().color().rgba()
+            # Since 0.6.1 toolbar icons use a softer theme ink than text.
+            # ArchControl shares the host renderer, including this colour.
+            ink = theme.icon_ink().rgba()
             highlight = theme.accent_color().rgba()
             for action in toolbar.actions():
                 image = action.icon().pixmap(48, 48).toImage()

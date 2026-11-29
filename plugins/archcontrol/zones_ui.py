@@ -20,7 +20,7 @@ class ZonePalette(DeferredReportPanel):
         layout.addWidget(self.filter)
         self.table = QTableWidget(0, 9)
         self.table.setHorizontalHeaderLabels(["Komponenta", "Číslo zóny", "Zóna", "Objem [m³]",
-                                             "Obálka [m²]", "AB [m²]", "Po odpočtu AB [m²]", "Uzavřená", "Skrytá"])
+                                             "Celkem [m²]", "AB/ZR/VN [m²]", "Obálka [m²]", "Uzavřená", "Skrytá"])
         self.table.setSelectionBehavior(QTableWidget.SelectRows)
         self.table.setSelectionMode(QTableWidget.SingleSelection)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)

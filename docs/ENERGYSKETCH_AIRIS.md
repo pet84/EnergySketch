@@ -2,7 +2,7 @@
 # AIRIS v EnergySketchi — návrh návazného kroku
 
 18. 10. 2026. Jde o návrh, nikoliv o implementovaný kompatibilní server AIRIS.
-Zdroje návrhu v původním Ruby pluginu a v tomto modeláři:
+Původní zdroj původního pluginu ArchControl se pouze četl. Zdroje návrhu:
 `arch_control_airis.rb`, `_editing.rb`, `_materials.rb`, `_north.rb`,
 `docs/ai-bridge.md`, `plugins/ai_bridge.py`, `core/ai.py` a současný adaptér
 ArchControlu. Existující spojení AIRIS s původní aplikací se nepřesměrovalo.

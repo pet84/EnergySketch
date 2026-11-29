@@ -17,6 +17,14 @@ import re
 from .legacy_sort import ruby_sort_by
 
 UN_VALUES = json.loads(Path(__file__).with_name("un_values.json").read_text(encoding="utf-8"))
+NON_ENVELOPE_TYPES = frozenset({"AB", "ZR", "VN"})
+NON_ENVELOPE_ALPHA = {"AB": .5, "ZR": .35, "VN": .18}
+
+
+def material_alpha(typ):
+    return NON_ENVELOPE_ALPHA.get(str(typ).upper(), 1.)
+
+
 WINDOW_TYPES = {"OD", "OS", "OX", "ODN", "ODZ"}
 DIRECTIONS = ("S", "SV", "V", "JV", "J", "JZ", "Z", "SZ")
 HEADERS = ["Hladina", "Typ", "Číslo", "Var", "U", "g", "Sklo", "Un", "Popis",
@@ -188,7 +196,7 @@ def collect_rows(faces, north_angle, *, include_rows=True):
             missing_ids.append(face.pid)
             continue
         p = parse_material_name(face.material)
-        reports["ab" if p["typ"] == "AB" else "envelope"][face.zone] += area
+        reports["ab" if p["typ"] in NON_ENVELOPE_TYPES else "envelope"][face.zone] += area
         if not include_rows:
             continue
         rows.append([

@@ -14,8 +14,8 @@ otevřeném programu. Samotný EnergySketch lze používat bez povinného předp
 
 ## Stav projektu
 
-Alfa verze **0.1 alfa 3**, založená na IngeTrazo **0.6.0**.
-[Stažení pro Windows](https://github.com/pet84/EnergySketch/releases/tag/v0.1.0-alfa.3)
+Alfa verze **0.1 alfa 4**, založená na IngeTrazo **0.6.4.2**.
+[Stažení pro Windows](https://github.com/pet84/EnergySketch/releases/tag/v0.1.0-alfa.4)
 a [produktová stránka](https://energyapp.cz/energysketch).
 Naše sestavení je ověřované na Windows; ostatní platformy vyžadují další ověření.
 
@@ -23,7 +23,9 @@ Naše sestavení je ověřované na Windows; ostatní platformy vyžadují dalš
 - Dvě horní řady nástrojů, dvousloupcové kreslení vlevo a panely vpravo.
 - Více projektů v kartách, každý s vlastní historií, kamerou, výkresy a automatickým ukládáním.
 - Hladiny, třídění a filtrování Prohlížeče, samostatné okno výkresů.
-- Opravené otvory ve stěnách a importy SKP/DAE z IngeTrazo 0.6.0.
+- Aktuální nativní jádro Rust, dynamické komponenty, upravitelná pole kopií a mračna bodů LAS/PLY/XYZ.
+- Řezové kvádry, terén, výběr lasem, kreslicí mřížka, výkaz modelu a export USD.
+- Import SKP zachovává složky hladin a průhlednost jejich barev.
 - Import SKP, práce s plochami, hranami, skupinami, komponentami a materiály.
 - ArchControl: tabulka ploch, materiály, zóny, orientace a určení severu.
 - Tři CSV exporty: Komplexní CSV, Energie po zónách a Renovační pas.
@@ -68,7 +70,7 @@ New-Item -ItemType Directory -Force output/archenergy
 Výsledek je `dist/EnergySketch/EnergySketch.exe` a pomocník `EnergySketch-mcp.exe`.
 Přenášejte celou složku EnergySketch včetně `_internal`. K sestavení nejsou potřeba
 interní zákaznické modely, protokoly ani původní Ruby plugin.
-Windows sestavení obsahuje nezměněné Rust jádro z ověřeného upstream vydání 0.6.0.
+Windows sestavení obsahuje nezměněné Rust jádro z ověřeného upstream vydání 0.6.4.2.
 Skript archenergy_fetch_native.py kontroluje SHA-256 celého upstream archivu.
 Vlastní sestavení jádra ze zdrojů popisuje původní vývojářská dokumentace.
 Při spuštění ze zdrojů je bez nativního modulu dostupné Python jádro.

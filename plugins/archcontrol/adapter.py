@@ -17,6 +17,7 @@ import importlib.util
 from pathlib import Path
 import sys
 from threading import RLock
+from .core import NON_ENVELOPE_TYPES, material_alpha
 
 _private_reader = None
 _reader_lock = RLock()
@@ -1003,11 +1004,12 @@ class PanelService:
         if old_name is not None and old_name not in scene.materials:
             raise ValueError("Upravovaný materiál už neexistuje.")
         validate_identity(scene.materials, name, old_name)
-        rp = validate_rp(data.get("rp", {}))
+        typ = name.split("-", 1)[0]
+        rp = validate_rp({} if typ in NON_ENVELOPE_TYPES else data.get("rp", {}))
         color = hex_rgb(data.get("color", "#9e9e9e"))
         old = scene.materials.get(old_name)
         new = Material(name, color, copy.deepcopy(old.texture) if old else None,
-                       .5 if data["typ"] == "AB" else 1., old.finish if old else None)
+                       material_alpha(typ), old.finish if old else None)
         targets = self._targets(pids) if data.get("apply") else set()
         faces = {f for _, f, _ in face_handles(scene) if old_name and wears(f.attrs, old_name)} | targets
         groups = [g for g in all_groups(scene) if old_name and isinstance(g.material, dict) and g.material.get("mat") == old_name]
@@ -1023,7 +1025,10 @@ class PanelService:
             scene.materials[name] = new
             ds = scene.plugin_data.setdefault("archcontrol", {}).setdefault("material_dictionaries", {})
             attrs = ds.pop(old_name, {}) if old_name else {}
-            attrs["ArchControl_RP"] = rp
+            if typ in NON_ENVELOPE_TYPES:
+                attrs.pop("ArchControl_RP", None)
+            else:
+                attrs["ArchControl_RP"] = rp
             ds[name] = attrs
             for face in targets:
                 stamp_front(face.attrs, new)
@@ -1081,7 +1086,7 @@ class PanelService:
 
     def export_library(self, path):
         from .materials import library_json
-        data = [(m.name, [round(c * 255) for c in m.color or (.62, .62, .62)]) for m in self.app.scene.materials.values()]
+        data = [(m.name, [round(c * 255) for c in m.color or (.62, .62, .62)], m.opacity) for m in self.app.scene.materials.values()]
         Path(path).write_bytes(library_json(data))
 
     def import_library(self, path):
@@ -1089,13 +1094,13 @@ class PanelService:
         from core.materials import Material
         from .materials import read_library
         batch = read_library(Path(path).read_text(encoding="utf-8-sig"))
-        names = {name for name, _ in batch}
+        names = {name for name, _, _ in batch}
         faces = {f for _, f, _ in face_handles(self.app.scene) if any(wears(f.attrs, n) for n in names)}
         groups = [g for g in all_groups(self.app.scene) if isinstance(g.material, dict) and g.material.get("mat") in names]
         def action(scene):
-            for name, color in batch:
+            for name, color, alpha in batch:
                 old = scene.materials.get(name)
-                new = replace(old, color=color) if old else Material(name, color)
+                new = replace(old, color=color, opacity=alpha) if old else Material(name, color, opacity=alpha)
                 scene.materials[name] = new
                 for face in faces:
                     restamp(face.attrs, name, new)
@@ -1400,7 +1405,7 @@ def execute_live_command(service,command,identities):
             for spec in p["materials"]:
                 name = model_material_name(spec,current.materials)
                 validate_identity(current.materials,name)
-                refs[spec["id"]] = material(current,name,spec["color"],.5 if spec["type"].upper() == "AB" else 1.)
+                refs[spec["id"]] = material(current,name,spec["color"],material_alpha(spec["type"]))
                 current.plugin_data.setdefault("archcontrol",{}).setdefault("material_dictionaries",{})[name] = {
                     "ArchControl_AIRIS":{"created_by":"AIRIS"}}
             for zone in p["zones"]:
@@ -1560,7 +1565,7 @@ def apply_live_edit(scene,command,identities,create_group,material,add_face):
                 name = "LIVE nezařazeno "+spec["id"] if native and spec["type"]=="UN" else model_material_name(spec,scene.materials)
                 if name in scene.materials:
                     name += " "+command["id"]
-                refs[spec["id"]] = material(scene,name,spec["color"],spec.get("alpha",1))
+                refs[spec["id"]] = material(scene,name,spec["color"],spec.get("alpha",material_alpha(spec["type"])))
         work = p["containers"] if native else [{"zoneId":z["id"]} for z in p["zones"]]
         for container in work:
             zone = next(z for z in p["zones"] if z["id"]==container["zoneId"])

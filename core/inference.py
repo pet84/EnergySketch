@@ -27,12 +27,14 @@ viewport draws is what the engine decided, with no second pass.
 """
 from __future__ import annotations
 
+import os
 from typing import Optional
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QVector3D
 
-from core.snap import SnapResult, compute_snap
+from core.snap import (COLOR_NONE, SnapResult, compute_snap,
+                       disabled_snap_kinds)
 
 
 def _no_snap_fast() -> bool:
@@ -40,6 +42,18 @@ def _no_snap_fast() -> bool:
     off, for A/B timing), read at call time to avoid a circular import."""
     from views import viewport as _viewport
     return bool(getattr(_viewport, "_NO_SNAP_FAST", False))
+
+
+#: The sticky axis (#1095) is held back: engaging at 3° and releasing at 20°
+#: silences «On edge» and «On face» inside that whole cone and leaves no way to
+#: draw a free line at 10° once the cursor has crossed the axis.
+#: ``INGETRAZO_STICKY_AXIS=1`` turns it on to try it by hand.
+_STICKY_AXIS = os.environ.get("INGETRAZO_STICKY_AXIS", "") == "1"
+#: An arrow pressed before the first click (#1095) is also held back: it says
+#: which way the line will run from the corner about to be clicked, and anchoring
+#: it on the last corner paused on takes that corner away.
+#: ``INGETRAZO_DWELL_ARROW=1`` turns it on to try it by hand.
+_DWELL_ARROW = os.environ.get("INGETRAZO_DWELL_ARROW", "") == "1"
 
 
 def _magnet_may_leave_plane(tool) -> bool:
@@ -53,6 +67,43 @@ def _magnet_may_leave_plane(tool) -> bool:
     rule = getattr(tool, "magnet_off_plane", None)
     return bool(rule()) if callable(rule) else True
 
+
+def _tool_is_planar(tool) -> bool:
+    """Whether ``tool`` is a planar shape (``PlaneLock``): it draws in ONE
+    plane, so its 'from point' inference stays on the face the cursor is
+    over. The Line and the free placements are not, and read the reference
+    in 3D through the cursor ray (issue #1095)."""
+    from tools.base import PlaneLock
+    return isinstance(tool, PlaneLock)
+
+
+
+def _projector(vp):
+    """The viewport's world-to-pixel for one snap search, each point
+    projected once: the search's passes ask for the same edge ends over
+    and over — ~6 of every 10 of the ~370 points a Line hover projected
+    inside the Plaza's 9 674-face group were repeats (19-11). The camera
+    does not move under one search, so the pixels are the same. A test's
+    stand-in (``_world_to_pixel`` set on the viewport) is asked as is."""
+    if not hasattr(vp, "_pixel_projector"):
+        return vp._world_to_pixel
+    fn = vp._pixel_projector()
+    if "_world_to_pixel" in vars(vp):
+        return fn
+    known = {}
+
+    def world_to_pixel(world):
+        key = (world.x(), world.y(), world.z())
+        hit = known.get(key, known)
+        if hit is known:
+            hit = known[key] = fn(world)
+        return hit
+    # The view it projects through: the search's passes ask the engine for
+    # their edges at once with it (core.snap_batch).
+    view = getattr(fn, "qt_view", None)
+    if view is not None:
+        world_to_pixel.qt_view = view
+    return world_to_pixel
 
 class InferenceEngine:
     """Snap-target state the viewport keeps between moves.
@@ -78,6 +129,14 @@ class InferenceEngine:
         # Sticky inference lock (Shift): (direction, color) captured from the
         # active inference, held until Shift is released.
         self._shift_lock: Optional[tuple] = None
+        # The magnetic axis held while a line is drawn (sticky hysteresis):
+        # once the magnet engaged an axis, it stays until the cursor breaks
+        # away, so a hand drifting in perspective keeps the line on axis.
+        self._sticky_axis: Optional[str] = None
+        # The (point, axis) of the 'from point' reference the Shift lock was
+        # captured from: kept so the dashed axis line through that point stays
+        # visible while the lock is held (issue #1095).
+        self._shift_lock_ref = None
         # Last edge under the cursor (candidate for capture) and the centre of
         # the last circle or arc the cursor visited (its edge, or a face it
         # bounds), kept as a reference until another circle takes its place or
@@ -146,7 +205,9 @@ class InferenceEngine:
         else:
             if self._hover_edge is not None:
                 self._acquired_edge = self._hover_edge
-            face, _g = vp.pick_face_placement(px, py)
+            pick = (getattr(vp, "pick_face_inference", None)
+                    or vp.pick_face_placement)
+            face, _g = pick(px, py)
             if face is not None:
                 from core.snap import face_plane_world
                 self._acquired_face_normal = face_plane_world(
@@ -157,7 +218,9 @@ class InferenceEngine:
         what a direction lock meets as «constrained on plane». ``ref`` is the
         cursor's own point on the face, where the dotted guide starts."""
         vp = self.viewport
-        face, owner = vp.pick_face_placement(px, py)
+        pick = (getattr(vp, "pick_face_inference", None)
+                or vp.pick_face_placement)
+        face, owner = pick(px, py)
         if face is None:
             return None
         from core.snap import face_plane_world
@@ -202,13 +265,12 @@ class InferenceEngine:
             lock_edge = self._hover_edge
             if lock_edge is None:
                 lock_plane = self._hover_lock_plane(px_x, px_y)
+        off = disabled_snap_kinds()
         snap = compute_snap(
             candidate_world=world_raw,
             candidate_pixel=(px_x, px_y),
             scene=vp._snap_scene(px_x, px_y),
-            world_to_pixel=(vp._pixel_projector()
-                            if hasattr(vp, "_pixel_projector")
-                            else vp._world_to_pixel),
+            world_to_pixel=_projector(vp),
             threshold_px=vp.snap_threshold_px,
             project_onto_line=lambda s, d: vp._project_to_lock_line(
                 s, d, px_x, px_y),
@@ -224,6 +286,8 @@ class InferenceEngine:
             hover_lock_plane=lock_plane,
             are_occluded=None if _no_snap_fast() else vp._occluded_many,
             face_under_cursor=vp._still_face_under(px_x, px_y),
+            face_context=(vp._face_context_under(px_x, px_y)
+                          if hasattr(vp, "_face_context_under") else None),
             edge_threshold_px=vp.edge_snap_threshold_px,
             magnetic_axis_deg=getattr(tool, "magnetic_axis_deg", None),
             screen_axis_px=getattr(tool, "screen_axis_px", None),
@@ -233,17 +297,84 @@ class InferenceEngine:
             acquired_points=self._encouraged,
             shift_lock_dir=self._shift_lock[0] if self._shift_lock else None,
             shift_lock_color=self._shift_lock[1] if self._shift_lock else None,
+            shift_lock_ref=self._shift_lock_ref,
             linear_mode=vp.linear_inference_mode,
             diagonal_span=bool(getattr(tool, "diagonal_span", False)),
             work_plane_normal=vp._work_plane_normal(),
             radial_arm=bool(getattr(tool, "radial_arm", False)),
             axis_in_plane=not _magnet_may_leave_plane(tool),
+            free_3d=(not _tool_is_planar(tool)
+                     and not getattr(tool, "prefers_vertical_drag", False)),
+            sticky_axis=self._sticky_axis if _STICKY_AXIS else None,
+            dwell_axis_lock=_DWELL_ARROW,
             face_crossing=(lambda: vp._face_crossing_point(px_x, px_y))
             if hasattr(vp, "_face_crossing_point") else None,
+            face_outline=(lambda: vp._face_outline_world(px_x, px_y))
+            if hasattr(vp, "_face_outline_world") else None,
+            face_centers=self._face_centers(px_x, px_y),
+            disabled_kinds=off,
         )
+        if snap is not None and snap.kind == "axis" and snap.axis:
+            self._sticky_axis = snap.axis
+        else:
+            self._sticky_axis = None
         snap = self._axis_source_cue(snap, px_x, px_y)
-        snap = self._extension_snap(snap, px_x, px_y)
+        snap = self._extension_snap(snap, px_x, px_y, off)
+        snap = self._grid_snap(snap, start_pt)
+        return self._limit_snap(snap, tool)
+
+    #: What a grid crossing may replace: only a free point (#780). Every
+    #: named inference — a corner, a midpoint, an edge, an axis lock —
+    #: keeps winning over the grid.
+    _GRID_REPLACES = frozenset(("none", "on_face", "axis_inference"))
+
+    def _grid_snap(self, snap, start_pt=None):
+        """Snap to Grid (#780): a free point on the ground goes to the
+        nearest crossing of the document's grid. Over a face only when that
+        face lies on the ground (a floor at Z=0); the soft axis cue keeps
+        its colour when the crossing is still on its line."""
+        if snap is None or snap.kind not in self._GRID_REPLACES:
+            return snap
+        from core.grid import COLOR_GRID, snap_point
+        vp = self.viewport
+        point = snap_point(vp.scene, snap.point)
+        if point is None:
+            return snap
+        if snap.kind == "on_face":
+            normal = vp._work_plane_normal() if hasattr(
+                vp, "_work_plane_normal") else None
+            if normal is None or abs(normal.normalized().z()) < 0.999:
+                return snap
+        if snap.kind == "axis_inference" and snap.axis and start_pt is not None:
+            from dataclasses import replace
+            d = point - start_pt
+            off_axis = {"x": (d.y(), d.z()), "y": (d.x(), d.z()),
+                        "z": (d.x(), d.y())}[snap.axis]
+            if all(abs(c) < 1e-9 for c in off_axis):
+                return replace(snap, point=point)
+        return SnapResult(point, "grid", COLOR_GRID,
+                          context=snap.context if snap.kind == "on_face"
+                          else None)
+
+    def _limit_snap(self, snap, tool):
+        """Enforce ``tool.allowed_snap_kinds``: a snap the tool does not
+        accept falls back to a plain point — no marker, nothing to snap to.
+        The Offset accepts only named model points, so the cursor-dependent
+        ``on_edge`` / ``on_face`` never reach it."""
+        allowed = getattr(tool, "allowed_snap_kinds", None)
+        if (allowed is not None and snap is not None
+                and snap.kind != "none" and snap.kind not in allowed):
+            return SnapResult(snap.point, "none", COLOR_NONE)
         return snap
+
+    def _face_centers(self, px_x: float, px_y: float):
+        """The «Face center» points near the cursor — the face under it and
+        the selected faces — as the viewport sees them (``None`` from a
+        stand-in viewport without the method)."""
+        if "face_center" in disabled_snap_kinds():
+            return None
+        near = getattr(self.viewport, "_face_centers_near", None)
+        return near(px_x, px_y) if callable(near) else None
 
     # ---- Post-processors (axis-source cue, extensions) ----------------------
 
@@ -252,7 +383,7 @@ class InferenceEngine:
     _NAMED_SNAPS = frozenset((
         "endpoint", "midpoint", "arc_midpoint", "center", "origin",
         "component_origin", "intersection", "intersection_edge",
-        "intersection_face", "close", "on_edge"))
+        "intersection_face", "close", "on_edge", "face_center"))
 
     def _axis_source_cue(self, snap, px_x: float, px_y: float):
         """Before its first click, a tool that reads the model axes as a
@@ -291,7 +422,8 @@ class InferenceEngine:
             foot = o + axis * QVector3D.dotProduct(snap.point - o, axis)
         return SnapResult(foot, "on_axis", AXIS_COLORS[name], axis=name)
 
-    def _extension_snap(self, snap, px_x: float, px_y: float):
+    def _extension_snap(self, snap, px_x: float, px_y: float,
+                        off=frozenset()):
         """Offer the snap engine's answer to each extension's provider
         (``ExtensionApp.add_snap_provider``); the first that returns a
         :class:`SnapResult` wins. A named point is never overridden, and a
@@ -304,7 +436,11 @@ class InferenceEngine:
         Careful with the homonym: ``core.snap._extension_snap`` is the
         *geometric* extension inference inside ``compute_snap`` (step 5 of the
         search — an edge's dashed continuation, green connection points);
-        this one is the *extension-API* provider hook."""
+        this one is the *extension-API* provider hook.
+
+        A snap whose kind is in ``off`` — its switch in Tools ▸ Inferences
+        is off (``ExtensionApp.add_snap_toggle``) — is passed over, as if
+        that provider had returned ``None``."""
         vp = self.viewport
         providers = getattr(vp, "_ext_snap_providers", None)
         if not providers or snap is None or snap.kind in self._NAMED_SNAPS:
@@ -317,7 +453,7 @@ class InferenceEngine:
                 logging.getLogger("ingetrazo.plugins").exception(
                     "extension snap provider failed")
                 continue
-            if got is not None:
+            if got is not None and got.kind not in off:
                 return got
         return snap
 
@@ -351,6 +487,8 @@ class InferenceEngine:
 
     def clear_references(self) -> None:
         """Drop cursor-acquired and encouraged model references."""
+        self._sticky_axis = None
+        self._shift_lock_ref = None
         self._dwell_timer.stop()
         self._dwell_point = None
         self._hover_edge = None

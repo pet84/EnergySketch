@@ -163,7 +163,7 @@ def test_library_matches_ruby_schema_and_atomic_import_restamps_back(tmp_path):
     path = tmp_path / "library.json"
     service.export_library(path)
     items = json.loads(path.read_bytes())
-    assert set(items[0]) == {"name", "color", "typ", "cislo", "var", "u", "g", "popis"}
+    assert set(items[0]) == {"name", "color", "alpha", "typ", "cislo", "var", "u", "g", "popis"}
     assert items[0]["color"] == [102, 128, 153]
     path.write_text(json.dumps([{"name": BACK, "color": [255, 0, 0]}]), encoding="utf-8")
     assert service.import_library(path) == 1

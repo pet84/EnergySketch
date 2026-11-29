@@ -149,7 +149,7 @@ def test_every_custom_drawing_is_distinct_and_uses_the_host_ink_and_accent(appea
     for key in DRAWINGS:
         icon = tool_icon(f"archcontrol_{key}")
         colors = pixels(icon)
-        assert app.palette().windowText().color().rgba() in colors, key
+        assert appearance.icon_ink().rgba() in colors, key
         assert appearance.accent_color().rgba() in colors, key
         image = icon.pixmap(48, 48).toImage()
         assert image.pixelColor(0, 0).alpha() == 0
@@ -173,8 +173,56 @@ def test_open_toolbar_and_menu_icons_change_live_with_theme_and_accent(windows, 
         for action in toolbar.actions():
             colors = pixels(action.icon())
             assert appearance.accent_color().rgba() in colors, action.text()
-            assert app.palette().windowText().color().rgba() in colors, action.text()
+            assert appearance.icon_ink().rgba() in colors, action.text()
             assert any(action in menu.actions() for menu in window.findChildren(QMenu))
+
+
+def test_render_audit_accepts_live_host_icon_ink(windows, appearance, tmp_path):
+    from plugins.archcontrol.diagnostics import toolbar_theme_check
+
+    window = windows()
+    app = QApplication.instance()
+    accent, mode = appearance.saved_accent(), appearance.saved_theme()
+    appearance.apply_theme(app, mode)
+    original_ink = appearance.icon_ink()
+    # Text and toolbar ink intentionally differ since IngeTrazo 0.6.1.
+    assert appearance.icon_ink() != app.palette().windowText().color()
+    report = toolbar_theme_check(window, tmp_path)
+    assert [(item["theme"], item["accent"]) for item in report] == [
+        ("light", "blue"), ("dark", "blue"),
+        ("light", "green"), ("dark", "purple"),
+    ]
+    for item in report:
+        assert item["all_13_icons_recoloured"]
+        assert (tmp_path / f"archcontrol-toolbar-{item['theme']}-{item['accent']}.png").is_file()
+    assert appearance.saved_accent() == accent
+    assert appearance.icon_ink() == original_ink
+
+
+@pytest.mark.parametrize("defect", ["text_ink", "missing_accent"])
+def test_render_audit_rejects_incorrect_icon_colours(
+        windows, appearance, tmp_path, monkeypatch, defect):
+    from plugins.archcontrol.diagnostics import toolbar_theme_check
+    from views import icons
+
+    window = windows()
+    app = QApplication.instance()
+    accent, mode = appearance.saved_accent(), appearance.saved_theme()
+    appearance.apply_theme(app, mode)
+    original_ink = appearance.icon_ink()
+
+    def incorrect_panel(painter, ink):
+        colour = app.palette().windowText().color() if defect == "text_ink" else ink
+        painter.fillRect(8, 8, 12, 12, colour)
+        if defect != "missing_accent":
+            painter.fillRect(24, 24, 12, 12, appearance.accent_color())
+
+    # Replace the drawing so the host's normal live refresh paints the defect.
+    monkeypatch.setitem(icons._DRAW, "archcontrol_panel", incorrect_panel)
+    with pytest.raises(AssertionError, match="Otevřít panel"):
+        toolbar_theme_check(window, tmp_path)
+    assert appearance.saved_accent() == accent
+    assert appearance.icon_ink() == original_ink
 
 
 def test_closed_floating_toolbar_can_be_recovered_over_the_model(windows):

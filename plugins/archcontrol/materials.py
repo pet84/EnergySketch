@@ -7,7 +7,7 @@ import json
 import math
 import re
 from pathlib import Path
-from .core import parse_material_name
+from .core import parse_material_name, material_alpha
 from .exports import RP_CATALOG, RP_FIELDS
 
 TYPES = [
@@ -22,6 +22,8 @@ TYPES = [
     ("SNT", "Stěna ΔT≤10 °C"), ("STR5", "Strop ΔT≤5 °C"),
     ("SNT5", "Stěna ΔT≤5 °C"), ("ODN", "Okno k nevytápěnému"),
     ("ODZ", "Okno do garáže"), ("AB", "Adiabatická hranice"),
+    ("ZR", "Zrcadlo (konstrukci nese druhá strana)"),
+    ("VN", "Vnitřní plocha – mimo výpočet"),
     ("EP", "EP (report)"), ("CV", "CV (report)"),
 ]
 WINDOW_TYPES = {"OD", "OS", "ODN", "ODZ"}
@@ -61,7 +63,9 @@ def build_name(data):
     if any(c in raw_desc for c in "\r\n\x00"):
         raise ValueError("Popis konstrukce nesmí obsahovat zalomení řádků.")
     parts = [typ, number]
-    if typ not in {"AB", "EP", "CV"}:
+    if typ in {"ZR", "VN"}:
+        parts.append(variant)
+    if typ not in {"AB", "ZR", "VN", "EP", "CV"}:
         parts.append(variant)
         for field, prefix in (("u", "U"), ("g", "G")):
             value = str(data.get(field, "")).strip().replace(",", ".")
@@ -114,11 +118,11 @@ def hex_rgb(value):
 def library_json(materials):
     """The Ruby library is an array; it deliberately carries no RP/texture."""
     result = []
-    for name, color in materials:
+    for name, color, alpha in materials:
         p = parse_material_name(name)
         if not p["typ"] or name == "Default":
             continue
-        result.append({"name": name, "color": list(color),
+        result.append({"name": name, "color": list(color), "alpha": 1. if alpha is None else alpha,
                        **{key: p[key] for key in ("typ", "cislo", "var", "u", "g", "popis")}})
     return json.dumps(result, ensure_ascii=False, indent=2).encode("utf-8")
 
@@ -148,5 +152,9 @@ def read_library(content):
                 any(isinstance(c, bool) or not isinstance(c, (int, float)) or
                     not math.isfinite(c) or not 0 <= c <= 255 for c in color)):
             raise ValueError(f"Neplatná RGB barva: {name}")
-        result.append((name, tuple(int(c) / 255 for c in color)))
+        alpha = item.get("alpha", material_alpha(name.split("-", 1)[0]))
+        if (isinstance(alpha, bool) or not isinstance(alpha, (int, float)) or
+                not math.isfinite(alpha) or not 0 <= alpha <= 1):
+            raise ValueError(f"Neplatná průhlednost: {name}")
+        result.append((name, tuple(int(c) / 255 for c in color), alpha))
     return result

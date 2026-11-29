@@ -9,12 +9,14 @@ from __future__ import annotations
 
 from decimal import Decimal, ROUND_HALF_UP
 import json
+import math
 from pathlib import Path
 import re
+import unicodedata
 
 from .core import (
-    EXPORT_INDICES, HEADERS, aggregate_rows, build_zone_numbers,
-    orientation_from_normal, triangulated_area,face_area_m2,
+    EXPORT_INDICES, HEADERS, NON_ENVELOPE_TYPES, aggregate_rows, build_zone_numbers,
+    orientation_from_normal, triangulated_area,face_area_m2, parse_material_name,
 )
 from .legacy_sort import ruby_sort_by
 
@@ -33,6 +35,21 @@ WINDOW_TYPES = {"OD", "OS", "ODN", "ODZ"}
 OPENING_TYPES = WINDOW_TYPES | {"DO", "DN"}
 FLOOR_TYPES = {"PDL", "PDLE", "SOZ"}
 UNHEATED_TYPES = {"SN", "SNN", "SNG", "SNM", "STR", "STRT", "SNT", "STR5", "SNT5"}
+# Text columns that the Energie program imports and strips of the forbidden
+# characters , < > & { } ("Z textu byly odstraněny nepřípustné znaky").
+ENERGIE_TEXT_COLUMNS = {"Název", "Orientace", "Kód konstrukce", "Typ Energie", "Zóna"}
+# Characters outside cp1250 with a readable replacement (same table as the
+# Ruby plugin): Energie stores the first import's name converted to cp1250
+# (m²K -> m2K) and a later import could not find the original name.
+ENERGIE_CP1250_NAHRADY = {
+    "²": "2", "³": "3", "¹": "1",
+    "½": "1/2", "¼": "1/4", "¾": "3/4",
+    "→": "-", "←": "-",
+    "≤": " do ", "≥": " od ", "≈": "~",
+    "\u2009": " ", "\u202f": " ",
+}
+# Ruby's String#strip and regexp \s/\d are ASCII-only, Python's are not.
+_RUBY_STRIP = " \t\n\v\f\r\0"
 
 
 def _string(value):
@@ -42,6 +59,52 @@ def _string(value):
 def _decimal_comma(value):
     value = _string(value).replace(";", ",")
     return value.replace(".", ",") if re.fullmatch(r"\d+\.\d+", value) else value
+
+
+def energie_cp1250(text):
+    """Keep cp1250 characters (Czech, –, ·, ×, °, „“ ...); replace known
+    others by the table, the rest by the ASCII part of NFKD (else drop)."""
+    result = []
+    for ch in _string(text):
+        if ch in ENERGIE_CP1250_NAHRADY:
+            result.append(ENERGIE_CP1250_NAHRADY[ch])
+            continue
+        try:
+            ch.encode("cp1250")
+            result.append(ch)
+        except UnicodeEncodeError:
+            result.append("".join(c for c in unicodedata.normalize("NFKD", ch) if ord(c) < 128))
+    return "".join(result)
+
+
+def energie_text(value):
+    """Text for the Energie import without , < > & { } (and without ;).
+
+    Port of the Ruby plugin's ``energie_text``:
+      decimal comma between digits  1,2    -> 1.2
+      other comma / semicolon       a, b   -> a – b
+      <= / >=                       <= 0.3 -> do 0.3 / od 0.3
+      < / >                         U < 1  -> U pod 1 / nad
+      &                             A & B  -> A a B
+      { }                                  -> ( )
+    """
+    text = energie_cp1250(value)
+    a = re.ASCII
+    text = re.sub(r"(\d),(?=\d)", r"\1.", text, flags=a)
+    text = re.sub(r"\s*->\s*", " – ", text, flags=a)
+    text = re.sub(r"\s*<=\s*", " do ", text, flags=a)
+    text = re.sub(r"\s*>=\s*", " od ", text, flags=a)
+    text = re.sub(r"\s*<\s*", " pod ", text, flags=a)
+    text = re.sub(r"\s*>\s*", " nad ", text, flags=a)
+    text = re.sub(r"\s*&\s*", " a ", text, flags=a)
+    text = text.translate({ord("{"): "(", ord("}"): ")"})
+    text = re.sub(r"\s*[,;]+\s*", " – ", text, flags=a)
+    text = re.sub(r"(?:\s*–\s*){2,}", " – ", text, flags=a)
+    text = re.sub(r"\s{2,}", " ", text, flags=a)
+    text = text.strip(_RUBY_STRIP)
+    text = re.sub(r"\A–\s*", "", text, count=1, flags=a)
+    text = re.sub(r"\s*–\Z", "", text, count=1, flags=a)
+    return text
 
 
 def complex_csv(rows):
@@ -57,12 +120,18 @@ def _ruby_float(value):
     return float(match[1]) if match else 0.0
 
 
+def sky_view_factor(slope):
+    """(1 + cos(slope)) / 2 with 2 decimals (vertical 0.50, horizontal 1.00), as the Ruby plugin."""
+    degrees = _ruby_float(_string(slope).replace(",", "."))
+    return f"{(1 + math.cos(degrees * math.pi / 180)) / 2:.2f}"
+
+
 def energy_rows(rows):
     numbers = build_zone_numbers(_string(row[14]) for row in rows)
     groups = {}
     for row in rows:
         typ = _string(row[2])
-        if typ == "AB":
+        if typ in NON_ENVELOPE_TYPES:
             continue
         orient = _string(row[11]).strip()
         if orient in ("N", "H"):
@@ -76,36 +145,57 @@ def energy_rows(rows):
             parts += ["G" + _string(row[6]).strip()] if _string(row[6]).strip() else []
             parts += [_string(row[7]).strip(), _string(row[9]).strip()]
             name = "-".join(part for part in parts if part)
+        name = energie_text(name)
         if not name:
             continue
         key = tuple([zone, typ, *(_string(row[i]) for i in (3, 4, 5, 6, 7, 8)), orient, slope, name])
         area = _ruby_float(row[10])
         window = typ in WINDOW_TYPES
+        # Width = area, height = 1 for every opening (windows and doors),
+        # otherwise Energie sets height 0 and the door area counts as 0.
+        # Energie reads "Plocha" of an opening as a piece count -> always 1.
+        opening = typ in OPENING_TYPES
         if key in groups:
             current = groups[key]
-            current["Plocha"] = f"{float(current['Plocha']) + area:.2f}"
-            if window:
+            if not opening:
+                current["Plocha"] = f"{float(current['Plocha']) + area:.2f}"
+            if opening:
                 current["Šířka"] = f"{float(current['Šířka']) + area:.2f}"
         else:
             u = _string(row[5]).strip()
             if not u or _ruby_float(u.replace(",", ".")) <= 0:
                 u = "999"
             code = "O" if typ in OPENING_TYPES else "P" if typ in FLOOR_TYPES else "N" if typ in UNHEATED_TYPES else "S"
+            outdoor = code in ("S", "O")  # outdoor envelope and openings: b = 1 and shading factors
             groups[key] = {
-                "Název": name, "Plocha": f"{area:.2f}",
-                "Šířka": f"{area:.2f}" if window else "", "Výška": "1" if window else "",
+                "Název": name, "Plocha": "1" if opening else f"{area:.2f}",
+                "Šířka": f"{area:.2f}" if opening else "", "Výška": "1" if opening else "",
                 "Orientace": orient, "Sklon": slope, "U": u,
                 "g": _string(row[6]) if window else "",
                 "Kor. činitel zasklení": "0.75" if window else "",
                 "Požadavek U.N,20": _string(row[8]), "Kód konstrukce": typ,
-                "Typ Energie": code, "Číslo zóny": _string(numbers[zone]), "Zóna": zone,
+                "Typ Energie": code, "Číslo zóny": _string(numbers[zone]), "Zóna": energie_text(zone),
+                # b = 1 for envelope to outdoor air (S) and openings (O); Energie reads empty b as 0.
+                "Činitel tepl. redukce b": "1" if outdoor else "",
+                # Shading per decree 264/2020 annex C 5 a): total F_sh simplified at most 0.75;
+                # Energie reads empty columns as 0 (no solar gains).
+                "Činitel stínění okolím": "0.75" if outdoor else "",
+                "Činitel stínění markýzami": "1" if outdoor else "",
+                "Činitel stínění stěnami": "1" if outdoor else "",
+                "Činitel clonění žaluziemi": "1" if outdoor else "",
+                "Činitel viditelnosti oblohy": sky_view_factor(slope) if outdoor else "",
             }
     return ruby_sort_by(groups.values(), key=lambda r: tuple(r[k] for k in ("Číslo zóny", "Kód konstrukce", "Název", "Orientace")))
 
 
+def _energie_cell(key, value):
+    # Text columns go through energie_text, numeric ones keep the decimal comma.
+    return energie_text(value) if key in ENERGIE_TEXT_COLUMNS else _decimal_comma(value)
+
+
 def energy_csv(rows):
     lines = [";".join(ENERGY_HEADERS)]
-    lines.extend(";".join(_decimal_comma(row.get(key, "")) for key in ENERGY_HEADERS)
+    lines.extend(";".join(_energie_cell(key, row.get(key, "")) for key in ENERGY_HEADERS)
                  for row in energy_rows(rows))
     return ("\ufeff" + "\r\n".join(lines) + "\r\n").encode("utf-8")
 
@@ -156,7 +246,7 @@ def renovacni_pas_csv(faces, north_angle, material_attrs=None):
     groups = {}
     for face in faces:
         name = face.material
-        if not name:
+        if not name or parse_material_name(name)["typ"] in NON_ENVELOPE_TYPES:
             continue
         attrs = read_rp(name, material_attrs.get(name, {}))
         if not attrs["kategorie"] or not attrs["typ"]:

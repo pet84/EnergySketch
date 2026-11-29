@@ -7,12 +7,12 @@ require 'digest'
 config = JSON.parse(File.binread(ENV.fetch('ARCHSKETCH_REFERENCE_CONFIG')).force_encoding('UTF-8'))
 raise 'Wrong owned process' unless Process.pid == config.fetch('expected_pid') && ENV['ARCHSKETCH_REFERENCE_NONCE'] == config.fetch('nonce')
 source = config.fetch('source')
-raise 'Source must be an isolated evidence COPY' unless File.expand_path(source).tr('\\','/').start_with?((File.expand_path('../output/archenergy', File.dirname(__FILE__)).tr('\\', '/') + '/'))
+raise 'Source must be an isolated evidence COPY' unless File.expand_path(source).tr('\\','/').start_with?('C:/!cursor/ArchSketch/output/archenergy/')
 model = Sketchup.active_model
 raise 'Wrong source model' unless File.expand_path(model.path).downcase == File.expand_path(source).downcase
 raise 'Wrong source bytes' unless Digest::SHA256.file(source).hexdigest == config.fetch('source_sha256')
 output = File.expand_path(config.fetch('output'))
-raise 'Output outside evidence folder' unless output.tr('\\','/').start_with?((File.expand_path('../output/archenergy', File.dirname(__FILE__)).tr('\\', '/') + '/'))
+raise 'Output outside evidence folder' unless output.tr('\\','/').start_with?('C:/!cursor/ArchSketch/output/archenergy/')
 faces = []
 walk = nil
 walk = lambda do |entities, transform, path|

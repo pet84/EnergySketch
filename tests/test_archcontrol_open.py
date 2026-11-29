@@ -9,14 +9,19 @@ from core.history import History
 from plugins.archcontrol import adapter
 
 
-def test_normal_skp_entry_point_dispatches_to_registered_adapter():
+def test_normal_skp_entry_point_dispatches_to_registered_adapter(monkeypatch):
     from views.main_window import MainWindow
+    from core import windows_recent
+    reported = []
+    monkeypatch.setattr(windows_recent, 'add_recent_document', reported.append)
     seen = []
     window = SimpleNamespace(_skp_import_handler=lambda path: seen.append(path) or True)
     assert MainWindow.import_skp_path(window, Path("model.skp"))
     assert seen == [Path("model.skp")]
+    assert reported == [Path('model.skp')]
     window._skp_import_handler = lambda path: False
     assert not MainWindow.import_skp_path(window, Path("broken.skp"))
+    assert reported == [Path('model.skp')]
 
 
 def test_worker_parses_off_ui_thread_and_propagates_errors(monkeypatch):

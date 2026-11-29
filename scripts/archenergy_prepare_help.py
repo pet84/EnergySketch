@@ -5,8 +5,7 @@ from pathlib import Path
 import re
 import shutil
 
-import os
-SOURCE = Path(os.environ.get("ARCHCONTROL_RUBY_SOURCE", "reference/arch_control"))
+SOURCE = Path("C:/!cursor/ArchCotrol/arch_control")
 DEST = Path(__file__).resolve().parents[1] / "plugins/archcontrol"
 
 INTRO = '''<h1>ArchControl pro EnergySketch</h1>

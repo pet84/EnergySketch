@@ -32,6 +32,8 @@ ROOT = Path(SPECPATH).resolve()
 datas = [
     ('resources/shaders/*.vert',   'resources/shaders'),
     ('resources/shaders/*.frag',   'resources/shaders'),
+    # edges.geom: missing from 0.6.3, the view went blank with line types (#1541).
+    ('resources/shaders/*.geom',   'resources/shaders'),
     # Render with Blender (#181): the script Blender runs on the job.
     ('resources/blender/*.py',     'resources/blender'),
     ('resources/icons/*.png',      'resources/icons'),
@@ -39,6 +41,7 @@ datas = [
     ('resources/icons/mimetypes/*.ico', 'resources/icons/mimetypes'),
     ('resources/mime/*.xml',       'resources/mime'),
     ('resources/colors/*.json',    'resources/colors'),
+    ('resources/bim/*.json',       'resources/bim'),
     ('resources/textures/*.png',   'resources/textures'),
     ('resources/textures/library.json', 'resources/textures'),
     # Factory window layout (Marco's toolbar arrangement, harvested
@@ -127,6 +130,9 @@ hiddenimports = [
     'PySide6.QtOpenGL',
     'PySide6.QtOpenGLWidgets',
     'PySide6.QtNetwork',        # tile/DEM fetch (georef)
+    # Export ▸ Scenes as Video (.mkv): Qt Multimedia writes the file with
+    # its own ffmpeg plugin; imported inside functions (views/video_export).
+    'PySide6.QtMultimedia',
     # Lazily imported project modules (inside functions) — listed for safety.
     'core.text3d',
     'core.textlabel',
@@ -154,6 +160,8 @@ import importlib.util as _ilu
 hiddenimports += ['core._native']
 if _ilu.find_spec('ingetrazo_core') is not None:
     hiddenimports += ['ingetrazo_core']
+if sys.platform == 'darwin':
+    hiddenimports += ['hid', 'views.ndof_hid', 'views.ndof_macos']
 hiddenimports += [
     # The bundled plugins import these at RUN time, so static analysis never
     # sees them and they were left out: the AI assistant died on load with
@@ -271,6 +279,16 @@ for _sp in site.getsitepackages() + [site.getusersitepackages()]:
         break
 print('spec: mapbox_earcut native files: %d' % len(_earcut_libs))
 
+# Cocoa wrappers borrow interfaces owned by Qt's accessibility caches.
+# Ship the validated native ownership fix as a binary so PyInstaller
+# processes and signs the library with the rest of the macOS bundle.
+if sys.platform == 'darwin':
+    _cocoa_fix = ROOT / 'build' / 'macos' / 'libingetrazo_cocoa_accessibility.dylib'
+    if not _cocoa_fix.is_file():
+        raise SystemExit('Build the Cocoa accessibility fix first: '
+                         'python -m core.macos_accessibility')
+    _earcut_libs.append((str(_cocoa_fix), 'resources/native'))
+
 excludes = [
     'tkinter',
     'matplotlib',
@@ -297,7 +315,7 @@ hiddenimports += collect_submodules('plugins.archcontrol')
 datas += [('plugins/energy_basic_tools', 'plugins/energy_basic_tools')]
 hiddenimports += ['PySide6.QtSvg']
 if sys.platform == 'win32':
-    assert (ROOT / 'vendor/native-windows-060/ingetrazo_core.pyd').is_file(), 'Run scripts/archenergy_fetch_native.py first'
+    assert (ROOT / 'vendor/native-windows-0642/ingetrazo_core.pyd').is_file(), 'Run scripts/archenergy_fetch_native.py first'
     hiddenimports += ['ingetrazo_core']
 # The private reader loads physical .py files; do not bundle the writer scaffold.
 from PySide6.QtCore import QLibraryInfo
@@ -316,7 +334,7 @@ for _dependency in ('PySide6', 'PySide6-Essentials', 'PySide6-Addons', 'shiboken
 
 a = Analysis(
     ['energysketch.py'],
-    pathex=[str(ROOT), str(ROOT / 'vendor/native-windows-060')],
+    pathex=[str(ROOT), str(ROOT / 'vendor/native-windows-0642')],
     binaries=_earcut_libs,
     datas=datas,
     hiddenimports=hiddenimports,

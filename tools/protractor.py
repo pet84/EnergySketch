@@ -55,6 +55,28 @@ _AXIS_RGBA = {"x": (*COLOR_AXIS_X, 1.0), "y": (*COLOR_AXIS_Y, 1.0),
 _OFF_AXIS_RGBA = (0.24, 0.27, 0.32, 1.0)
 
 
+
+def _world_normal(viewport, screen, group, normal: QVector3D) -> QVector3D:
+    """A face of a closed group or component keeps its normal in the
+    group's own coordinates: the protractor wants it in the world's (#1725:
+    on a turned or tilted group the disc lay on the wrong plane, and a
+    reference point picked along the axis made the turn impossible). The
+    picked placement carries the composed matrix of nested placements; a
+    viewport without it falls back to the group's own."""
+    xform = None
+    face_any = getattr(viewport, "_face_any", None)
+    if face_any is not None:
+        try:
+            place = face_any(screen.x(), screen.y(), "sel")[2]
+        except Exception:                # noqa: BLE001 — a stand-in viewport
+            place = None
+        xform = getattr(place, "xform", None)
+    if xform is None:
+        xform = getattr(group, "xform", None)
+    if xform is None:
+        return normal
+    return xform.mapVector(normal)
+
 class ProtractorBase(Tool):
     """Shared protractor state + behaviour (see module docstring)."""
 
@@ -78,6 +100,9 @@ class ProtractorBase(Tool):
         self.ref_point: QVector3D | None = None     # base (0°) direction
         self.hover_point: QVector3D | None = None
         self.work_plane: tuple[QVector3D, QVector3D] | None = None
+        #: The plane the centre was placed on, kept so an arrow-key lock set
+        #: after the first click can be released back to it.
+        self._centre_plane: tuple[QVector3D, QVector3D] | None = None
         self._axis_pick: str | None = None          # arrow-key plane lock
         self._shift_normal: QVector3D | None = None  # Shift-frozen plane
         self._custom_axis: QVector3D | None = None  # drag-defined axis
@@ -184,10 +209,18 @@ class ProtractorBase(Tool):
         if axis is None:
             return False
         self._axis_pick = None if self._axis_pick == axis else axis
-        if self._axis_pick is not None and self.start_point is None:
-            anchor = (self.hover_point if self.hover_point is not None
-                      else QVector3D(0, 0, 0))
-            self.work_plane = (anchor, QVector3D(_AXES[self._axis_pick]))
+        if self._axis_pick is not None:
+            # The lock re-anchors the work plane so the cursor — and the axis
+            # magnet — follow it. Before the centre the plane rides the
+            # cursor; after the centre it is pinned to the centre.
+            anchor = (self.start_point if self.start_point is not None
+                      else (self.hover_point if self.hover_point is not None
+                            else QVector3D(0, 0, 0)))
+            self.work_plane = (QVector3D(anchor),
+                               QVector3D(_AXES[self._axis_pick]))
+        elif self.start_point is not None and self._centre_plane is not None:
+            # Released after the centre: back to the plane it was placed on.
+            self.work_plane = self._centre_plane
         viewport.update()
         return True
 
@@ -231,10 +264,19 @@ class ProtractorBase(Tool):
             return
         pick = getattr(ctx.viewport, "pick_face_any", None)
         face = None
+        normal = None
         if pick is not None:
-            face, _group = pick(ctx.screen.x(), ctx.screen.y())
-        if face is not None:
-            self.work_plane = (QVector3D(ctx.world), face.normal().normalized())
+            # Only its normal is read: a big lazy mesh stays unbuilt (#1092).
+            from views.array_bake import reading_only
+            with reading_only():
+                face, group = pick(ctx.screen.x(), ctx.screen.y())
+                if face is not None:
+                    normal = face.normal()
+                    if group is not None:
+                        normal = _world_normal(ctx.viewport, ctx.screen,
+                                               group, normal)
+        if face is not None and normal.length() > 1e-9:
+            self.work_plane = (QVector3D(ctx.world), normal.normalized())
         else:
             self.work_plane = None         # ground: measure in plan
 
@@ -249,12 +291,16 @@ class ProtractorBase(Tool):
                   else self.hover_point)
         if w2p is None or centre is None:
             return
-        u, _v = plane_axes(self._axis())
+        u, v = plane_axes(self._axis())
         p0 = w2p(centre)
         p1 = w2p(centre + u)
-        if p0 is None or p1 is None:
+        p2 = w2p(centre + v)
+        if p0 is None or p1 is None or p2 is None:
             return
-        px_per_unit = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        # The larger of the two in-plane scales: along an axis that points
+        # into the screen, one unit is a few pixels and the radius exploded.
+        px_per_unit = max(math.hypot(p1[0] - p0[0], p1[1] - p0[1]),
+                          math.hypot(p2[0] - p0[0], p2[1] - p0[1]))
         if px_per_unit > 1e-6:
             self._disc_r = DISC_PX / px_per_unit
         if self.start_point is not None:
@@ -351,6 +397,7 @@ class ProtractorBase(Tool):
         self.start_point = None
         self.ref_point = None
         self.work_plane = None
+        self._centre_plane = None
         self._shift_normal = None
         self._custom_axis = None
         self._axis_drag_live = None
@@ -416,6 +463,9 @@ class ProtractorTool(ProtractorBase):
         self._last = None            # a click ends the retype window
         if self.start_point is None:
             self.start_point = ctx.world
+            # Remember the plane the centre sits on: an arrow lock set later
+            # re-anchors at the centre, and releasing it comes back here.
+            self._centre_plane = (self.start_point, QVector3D(self._axis()))
             self._axis_drag_armed = True   # a DRAG from here tilts the disc
             return
         if self.ref_point is None:

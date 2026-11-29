@@ -21,6 +21,18 @@ budoucí polohu. Esc zruší nástroj, Zpět vrátí celou vloženou mřížku.
 Vzniknou plochy na povrchu s materiálem na líci i rubu, nikoli ostění ani
 proříznutí tloušťky stěny. U komponent se úprava sdílí mezi jejich kopiemi.</li>
 <li>Ukládejte jako .igz, aby se zachovala geometrie a údaje pluginu.</li></ol>
+<h2>Plochy bez vlastní konstrukce</h2>
+<p>V paletě materiálů jsou za AB také ZR — Zrcadlo (konstrukci nese druhá strana)
+a VN — Vnitřní plocha – mimo výpočet. Lze je malovat, upravovat a duplikovat stejně jako AB.</p>
+<ul><li>AB — adiabatická hranice mezi vytápěnými zónami: RGB 180,100,220, alpha 0,5.</li>
+<li>ZR — skladbu nese protější strana rozhraní zón: RGB 56,189,248, alpha 0,35.
+Název např. ZR-1-V1-Zrcadlo.</li>
+<li>VN — plocha uvnitř jedné energetické zóny: RGB 170,180,187, alpha 0,18.
+Název např. VN-1-V1-Vnitřní plocha.</li></ul>
+<p>AB/ZR/VN nemají U, g ani zasklení a nepoužívají NZÚ. Zůstávají v obecné tabulce
+a Komplexním CSV, do obálky, Energie ani Renovačního pasu nevstupují.
+Report zón uvádí celkovou plochu, společný odečet AB/ZR/VN a čistou obálku.
+Starší AB-2-Vnitřní plocha – mimo výpočet zůstává AB. LIVE přenáší názvy beze změny.</p>
 <h2>Výstupy a kompatibilita</h2>
 <p>Panel nabízí Komplexní CSV, Energie po zónách a Renovační pas.
 Energie má 20 sloupců, oddělovač středník a UTF-8 s BOM.

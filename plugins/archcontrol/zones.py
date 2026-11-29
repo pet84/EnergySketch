@@ -126,19 +126,19 @@ def zone_report(reports, components):
     for item in components:
         if item["report_visible"]:
             volumes[item["report_zone"].strip() or "(bez názvu)"] += item["raw_volume"]
-    names = set(reports["envelope"]) | volumes.keys()
+    names = set(reports["envelope"]) | reports["ab"].keys() | volumes.keys()
     numbers = build_zone_numbers(names)
     result = []
     for name in names:
         area = rounded(reports["envelope"].get(name, 0), 2)
         ab = rounded(reports["ab"].get(name, 0), 2)
         volume = rounded(volumes[name], 3)
-        if name == "(model)" and volume == 0 and area == 0:
+        total = rounded(area + ab, 2)
+        if name == "(model)" and volume == 0 and total == 0:
             continue
-        # Source's m2 already excludes AB; still subtract AB again here,
-        # exactly as get_zone_report_table does. Do not silently redefine it.
+        # Ruby 1.6.19: envelope already excludes AB/ZR/VN. Subtract only once.
         result.append({"zone": name, "zoneNumber": str(numbers[name]), "m3": volume,
-                       "m2": area, "m2ab": ab, "m2net": rounded(area - ab, 2)})
+                       "m2": total, "m2ab": ab, "m2net": area})
     return sorted(result, key=lambda row: (int(row["zoneNumber"]), row["zone"]))
 
 
@@ -156,7 +156,7 @@ def component_palette(reports, components):
 
 
 def report_text(rows):
-    header = "Číslo zóny\tZóna\tObjem [m³]\tObálka [m²]\tAB [m²]\tPo odpočtu AB [m²]"
+    header = "Číslo zóny\tZóna\tObjem [m³]\tCelkem [m²]\tAB/ZR/VN [m²]\tObálka [m²]"
     lines = [header]
     for row in rows:
         lines.append("\t".join([row["zoneNumber"], row["zone"], f"{row['m3']:.3f}",

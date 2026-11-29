@@ -22,7 +22,14 @@ import hashlib
 from pathlib import Path
 
 
+def _app_data_base() -> Path:
+    """Shared data root for upstream consumers, in the EnergySketch profile."""
+    from core.archenergy import user_data_dir
+    return user_data_dir()
+
+
 def autosave_dir() -> Path:
+    # Also honours process APPDATA before Qt starts (#1180), in our profile.
     from core.archenergy import user_data_dir
     d = user_data_dir() / "autosave"
     d.mkdir(parents=True, exist_ok=True)

@@ -91,14 +91,14 @@ def test_collinear_polygon_vertices_omitted_by_one_triangulation_still_close():
     assert solid_volume_faces(faces) == pytest.approx(1.)
 
 
-def test_zone_report_preserves_ruby_ab_subtraction_and_numeric_order():
+def test_zone_report_matches_ruby_1619_without_double_ab_subtraction():
     components = [{"report_visible": True, "report_zone": "Zóna 10", "raw_volume": 1.2345},
                   {"report_visible": True, "report_zone": "Zóna 2", "raw_volume": 2.}]
     reports = {"envelope": {"Zóna 10": 6.005, "Zóna 2": 5.}, "ab": {"Zóna 2": 2.}}
     rows = zone_report(reports, components)
     assert [row["zoneNumber"] for row in rows] == ["2", "10"]
-    assert rows[0]["m2"] == 5.
-    assert rows[0]["m2net"] == 3.
+    assert rows[0]["m2"] == 7.
+    assert rows[0]["m2net"] == 5.
     assert rows[1]["m3"] == 1.235
     assert rows[1]["m2"] == 6.01
 

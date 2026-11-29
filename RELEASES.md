@@ -1,6 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # Veřejná vydání
 
+## 0.1 alfa 4 — 29. 11. 2026
+
+Základ IngeTrazo **0.6.4.2**. Rychlejší výpočetní jádro Rust, dynamické
+komponenty, upravitelná pole kopií, mračna bodů LAS/PLY/XYZ, výběr lasem,
+kreslicí mřížka, panoramata a 360° export, výkaz modelu a export USD.
+Opravený import složek hladin a průhlednosti barev ze SKP. Aktuální české
+rozhraní, zachovaný ArchControl, tři CSV exporty, vlastní rozložení a 114 ikon.
+MCP rozlišuje otevřené dokumenty, podporuje pojmenované nástroje a režim bez okna.
+
+Windows ZIP `EnergySketch-0.1-alfa4.zip` patří k tagu `v0.1.0-alfa.4`.
+Rozbalte celou složku a spusťte `EnergySketch.exe`; zachovejte `_internal`.
+Jde o alfa verzi. Rozsah ověření: PUBLICATION.md a přiložený VALIDATION.json.
+
 ## 0.1 alfa 3 — 1. 11. 2026
 
 Základ IngeTrazo 0.6.0: více projektů v kartách, samostatné okno výkresů,

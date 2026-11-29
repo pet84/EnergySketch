@@ -13,7 +13,7 @@ if config_path && File.file?(config_path)
   begin
     config = JSON.parse(File.binread(config_path).force_encoding('UTF-8'))
     output = File.expand_path(config.fetch('output'))
-    allowed = File.expand_path('../output/archenergy', File.dirname(__FILE__)) + '/'
+    allowed = File.expand_path('C:/!cursor/ArchSketch/output/archenergy') + '/'
     unless output.tr('\\', '/').start_with?(allowed.tr('\\', '/'))
       raise 'Reference output must stay inside the ArchSketch evidence folder'
     end

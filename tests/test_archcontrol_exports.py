@@ -40,8 +40,8 @@ def test_energy_has_20_columns_and_correct_zone_window_fields():
     table = parse(data, ";")
     assert len(table) == 3
     assert all(len(row) == 20 for row in table)
-    assert table[1] == ["OD-1-U0.9-G0.5-S3-Okno", "1,00", "1,00", "1", "S", "90,0",
-                        "0,9", "0,5", "0,75", "1,5", "OD", "O", "2", "Zóna 2", "", "", "", "", "", ""]
+    assert table[1] == ["OD-1-U0.9-G0.5-S3-Okno", "1", "1,00", "1", "S", "90,0",
+                        "0,9", "0,5", "0,75", "1,5", "OD", "O", "2", "Zóna 2", "1", "0,75", "1", "1", "1", "0,50"]
     assert table[2][6] == "999"  # Ruby's unknown-U sentinel
     assert table[2][11] == "S"
 
@@ -98,3 +98,59 @@ def test_rp_skylight_has_area_but_no_direction():
     row = parse(data, ",")[1]
     assert row[4] == "1.0"
     assert row[5:13] == [""] * 8
+
+
+def test_energie_text_matches_ruby_plugin_rules():
+    from plugins.archcontrol.exports import energie_text
+    assert energie_text("Okno 1,2 x 1,5, trojsklo; Uw<=0,8 & {nové}") == \
+        "Okno 1.2 x 1.5 – trojsklo – Uw do 0.8 a (nové)"
+    assert energie_text("U > 1 -> U < 2, >= 3") == "U nad 1 – U pod 2 – od 3"
+    assert energie_text(", Zóna A ,") == "Zóna A"
+    assert energie_text("W/m²K ³ ½ → ≤0,3 ≈ 1\u2009mm\u202fx") == "W/m2K 3 1/2 - do 0.3 ~ 1 mm x"
+    assert energie_text("café ﬁ ✓ – · × ° „Ř“") == "café fi – · × ° „Ř“"
+    assert energie_text("a\u00a0 b") == "a\u00a0 b"  # NBSP is cp1250 and not Ruby \s
+
+
+def test_energy_csv_text_columns_are_clean_and_doors_have_width():
+    faces = [face("OD-1-U0.9-G0.5-S3-Okno 1,2x1,5; m²K"),
+             face("DO-1-U1.2-Dveře <vstup> & {sklep}"),
+             replace(face("DO-1-U1.2-Dveře <vstup> & {sklep}"), pid="source-2"),
+             replace(face("SO-1"), zone="Zóna 3, A&B", parent_name="Zóna 3, A&B")]
+    data = energy_csv(collect_rows(faces, 0)["rows"])
+    text = data.decode("utf-8-sig")
+    text.encode("cp1250")
+    table = parse(data, ";")
+    for row in table[1:]:
+        for i in (0, 4, 10, 11, 13):
+            assert not any(c in row[i] for c in ",<>&{}")
+    door = next(row for row in table[1:] if row[10] == "DO")
+    assert door[0] == "DO-1-U1.2-Dveře pod vstup nad a (sklep)"
+    # Energie reads Plocha of an opening as a piece count: 1 piece, area = Šířka x Výška
+    assert door[1:4] == ["1", "2,00", "1"]
+    assert door[7:9] == ["", ""]  # g and glazing factor stay window-only
+    window = next(row for row in table[1:] if row[10] == "OD")
+    assert window[0] == "OD-1-U0.9-G0.5-S3-Okno 1.2x1.5 – m2K"
+    assert window[1:4] == ["1", "1,00", "1"]
+    assert window[7:9] == ["0,5", "0,75"]
+    wall = next(row for row in table[1:] if row[10] == "SO")
+    assert wall[13] == "Zóna 3 – A a B"
+    assert wall[1:4] == ["1,00", "", ""]  # non-openings keep Plocha in m²
+
+
+def test_energy_reduction_factor_b_is_one_for_outdoor_envelope_and_openings():
+    faces = [face(), face("DO-1-U1.2-Dveře"), face("SO-1"), face("STR-1"), face("PDL-1")]
+    table = parse(energy_csv(collect_rows(faces, 0)["rows"]), ";")
+    b_by_type = {}
+    for row in table[1:]:
+        b_by_type.setdefault(row[11], set()).add(row[14])
+        if row[11] in ("S", "O"):
+            assert row[15:19] == ["0,75", "1", "1", "1"]
+            assert row[19] == ("0,50" if row[5] in ("90", "90,0") else row[19])
+        else:
+            assert row[15:20] == ["", "", "", "", ""]
+    assert b_by_type == {"O": {"1"}, "S": {"1"}, "N": {""}, "P": {""}}
+
+
+def test_sky_view_factor_from_slope():
+    from plugins.archcontrol.exports import sky_view_factor
+    assert [sky_view_factor(s) for s in ("90,0", "90", "0", "0,0", "45", "30,0", "180")] ==         ["0.50", "0.50", "1.00", "1.00", "0.85", "0.93", "0.00"]

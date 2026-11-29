@@ -46,8 +46,10 @@ CONTRIBUTORS = [
     ("Gabriel Rodríguez Arregin",
      "Architect. The units system, the Browser, Layers 2.0, the Solid "
      "Inspector, Fillet 3D bevels, Bridge, Join Segments, Camera ▸ Axes, "
-     "soft ambient occlusion, round curved surfaces, cleaner exports and "
-     "many everyday editing tools.",
+     "soft ambient occlusion, round curved surfaces, view layouts, scenes "
+     "as tabs, cleaner exports and many everyday editing tools. And for "
+     "0.6.2: the North tool, camera settings, scene transitions with video "
+     "and the view as layered SVG.",
      "https://github.com/canalsecuario-blip"),
     ("Félix Riestra",
      "The macOS package: IngeTrazo for Mac. Components that come apart "
@@ -145,7 +147,7 @@ CONTRIBUTORS = [
      "https://github.com/PRIDA-TAKON"),
     ("ChangWoo Lee",
      "Korean translation of the interface, and the AI key from an "
-     "environment variable.",
+     "environment variable. In 0.6.2, soft shadows and fixes for macOS.",
      "https://github.com/ultracat"),
     ("nonasige-ui",
      "Japanese translation of the interface.",
@@ -169,7 +171,8 @@ CONTRIBUTORS = [
      "A failed scripted import that gives back what it had removed.",
      "https://github.com/clinta"),
     ("nicolasmarc",
-     "DXF polyface and mesh entities imported as faces.",
+     "DXF polyface and mesh entities imported as faces, merged part by "
+     "part.",
      "https://github.com/nicolasmarc"),
     ("BastelBaus",
      "DAE and .skp imports that keep the file's groups, nested and named, "
@@ -257,12 +260,113 @@ CONTRIBUTORS = [
      "The OpenCode Go provider and a readable chat for the AI Assistant.",
      "https://github.com/changastyle"),
     ("Alexey Tkachenko",
-     ".skp components scaled by −1 that keep their front.",
+     ".skp components scaled by −1 that keep their front, and nested "
+     "groups that wear their nearest painted container.",
      "https://github.com/alteralto"),
+    ("Reza Prama Arviandi",
+     "Exact Move+Ctrl copies, overlapping rotated copies, faster box "
+     "selection on huge models and the reviewed Indonesian translation.",
+     "https://github.com/rezaprama"),
+    ("Francesco Fantoni",
+     "Snapping to the rest of the model from inside a group or component.",
+     "https://github.com/hvfrancesco"),
     ("Aashish — IngeTrazo Tutorials",
      "The IngeTrazo Tutorials channel on YouTube, and nine extensions: "
      "MultiView, Phasing Animator, Kitchen Maker, Taper and more.",
      "https://github.com/aashishzharbade-arch"),
+    ("Phillip Edwards (Eddy)",
+     "Twenty-three extensions in the catalogue: period doors and windows, "
+     "roof tiles, brick and block, gutters, fences, Loft, Wrap and more.",
+     "https://github.com/eddy-99"),
+    ("Dugan Caswell",
+     "Levels: heights in the document's units.",
+     "https://github.com/consumr"),
+    ("David Mavrov",
+     "The Bulgarian translation.",
+     "https://github.com/davidsmavrov-debug"),
+    ("KuoYaMu",
+     "The Traditional Chinese translation.",
+     "https://github.com/KuoYaMu"),
+    ("DarkBiscuits",
+     "A .skp component 10 000 times too big, traced.",
+     "https://github.com/DarkBiscuits"),
+    ("İbrahim Halim Gökbulut",
+     "Turkish localization and workspace guide.",
+     "https://github.com/h-skycloud"),
+    ("Luciano Ribeiro",
+     "Automatic publishing on Winget (#766).",
+     "https://github.com/calieno"),
+    ("Tristan Cebulla",
+     "History.execute says whether a command ran (#1241), rejected "
+     "commands inside run_python reported as reverted (#1242), the "
+     "shortcuts page follows actions added later (#1244) and "
+     "placing a group honours the workspace's tool filter (#1243).",
+     "https://github.com/d1rty-pixel"),
+    ("Daniel Ramos",
+     "One eye of a stereo pair from the camera (#1174, #1311).",
+     "https://github.com/danielcamposramos"),
+    ("diegog321",
+     "A large .igz could lose a mesh's faces on opening: cause and "
+     "fix (#1533).",
+     "https://github.com/diegog321"),
+    ("Max",
+     "Faster .skp import and .igz saving with less memory (#938, "
+     "#1145, #1146, #1147) and drawing inside a set reaching its "
+     "copies (#1148).",
+     "https://github.com/mle-gall"),
+    ("moominot",
+     "The Catalan translation (#1497) and the Location tab of Model "
+     "Info (#1502).",
+     "https://github.com/moominot"),
+    ("renancadastros01-gif",
+     "Push/Pull bases kept with Ctrl stay sound and cracked results "
+     "are refused (#1155).",
+     "https://github.com/renancadastros01-gif"),
+    ("Henry Salinas Flores",
+     "Camera roll with a 3D mouse (#1406).",
+     "https://github.com/salinashf"),
+    ("sneffetsd",
+     "A preference to swap orbit and pan on the middle button "
+     "(#467).",
+     "https://github.com/sneffetsd"),
+    ("Urkoh00",
+     "IFC export writes the project north, the site location and "
+     "the owning application (#1498).",
+     "https://github.com/Urkoh00"),
+    ("Steven South",
+     "The cases of a line across a face that closed its openings.",
+     "https://github.com/Starrigger"),
+    ("Gustavo Grassi",
+     "The report of styled edges seen through faces.",
+     "https://github.com/gusgrassi"),
+    ("Magpius",
+     "The report of huge groups freezing the click.",
+     "https://github.com/Magpius"),
+    ("ahladik",
+     "The report of the layers panel closing the program.",
+     "https://github.com/ahladik"),
+    ("jorce-arg",
+     "Confirming Push/Pull deleting lines on Windows and Linux.",
+     "https://github.com/jorce-arg"),
+    ("刘学森 (LeoSasion)",
+     "Faster saving, selection and zoom in large models "
+     "(#1620–#1633).",
+     "https://github.com/LeoSasion"),
+    ("Gian Martinez",
+     "Edge layers kept across imports and groups (#1589).",
+     "https://github.com/gianmartinez22-pixel"),
+    ("anarchitektur",
+     "The report of sheet frames showing the wrong layers.",
+     "https://github.com/anarchitektur"),
+    ("pkosinski1984-collab",
+     "The report of section cuts not clipping styled edges.",
+     "https://github.com/pkosinski1984-collab"),
+    ("Mark Kennedy",
+     "The report of Push/Pull putting new geometry on the wrong layer.",
+     "https://github.com/mrmonkington"),
+    ("Spirou4D",
+     "The report of groups and components that could not be rotated.",
+     "https://github.com/Spirou4D"),
 ]
 
 #: Roll speed: pixels per tick, and the tick.
@@ -513,8 +617,12 @@ class AboutDialog(QDialog):
         # Which engine computes the heavy parts (Rust when the experimental
         # native engine is on and loads) — the first thing a report needs.
         gl += f"<br><small>{tr('Engine')}: {engine()}</small>"
+        # What changed in this and every version, beside the number.
+        from core.update_check import RELEASES_PAGE
+        news_text = tr("What's New")
+        news = f" · <a href='{RELEASES_PAGE}'>{news_text}</a>"
         para("<b style='font-size:15px'>EnergySketch · ArchEnergy s.r.o.</b> "
-             f"{tr('Version')} {version}{gl}<br>"
+             f"{tr('Version')} {version}{news}{gl}<br>"
              f"{tr('Free 3D modeler for architecture, engineering and 3D design.')}<br>"
              f"{tr('Created by')} <b>Marco Sumari Tellez</b> — "
              f"{tr('Civil Engineer — Arequipa, Peru')}")
@@ -524,6 +632,9 @@ class AboutDialog(QDialog):
         head.setContentsMargins(0, 8, 0, 0)
         self.credits = _Credits(CONTRIBUTORS, self)
         col.addWidget(self.credits)
+        para("<small><a href='https://github.com/ingelibre/ingetrazo-extensions'>"
+             f"{tr('Thanks as well to all the authors of the extensions catalogue')}"
+             "</a>.</small>")
         para(f"<small>{tr('And thanks to everyone who tries IngeTrazo and reports what they find.')}</small>")
         para(f"<small>{tr('Licensed under GPL-3.0-or-later.')} · "
              "<a href='https://github.com/ingelibre/ingetrazo'>"

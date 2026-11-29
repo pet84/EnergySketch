@@ -36,6 +36,10 @@ from core.history import (
     SnapshotCompound,
 )
 from core.topology import (
+    _PLANAR_TOLERANCE,
+    _on_segment_2d,
+    _point_in_face_solid,
+    _strictly_inside_2d,
     face_exists,
     find_chord_split,
     find_cycles_through,
@@ -48,6 +52,41 @@ from core.topology import (
 Segment = tuple[QVector3D, QVector3D]
 
 
+def touching_segments(segments: Sequence[Segment], edges: Iterable[Edge],
+                      faces: Iterable[Face]) -> list[Segment]:
+    """Copy only needs to plan segments that touch geometry OUTSIDE the copy.
+
+    Test real contacts after the box filter: disjoint pieces can have
+    overlapping boxes. Never rediscover intersections within supplied
+    topology; imports may intentionally contain long edges over facets.
+    """
+    if not segments:
+        return []
+    from core.topology import (_point_in_face_solid, _point_on_seg_incl,
+                               segment_intersection)
+    edges, faces = list(edges), list(faces)
+    near = _Nearby(edges, faces)
+    out = []
+    for a, b in segments:
+        if any(segment_intersection(a, b, e.a, e.b) is not None
+               or _point_on_seg_incl(a, e.a, e.b)
+               or _point_on_seg_incl(e.a, a, b)
+               for e in near.edges(edges, a, b)):
+            out.append((a, b))
+            continue
+        for f in near.faces(faces, a, b):
+            normal = f.normal()
+            origin = f.vertices[0]
+            if (normal.lengthSquared() > 0.5
+                    and abs(QVector3D.dotProduct(a - origin, normal)) < 1e-4
+                    and abs(QVector3D.dotProduct(b - origin, normal)) < 1e-4
+                    and any(_point_in_face_solid(f, p)
+                            for p in (a, b, (a + b) * 0.5))):
+                out.append((a, b))
+                break
+    return out
+
+
 def _finite(p) -> bool:
     return all(math.isfinite(c) for c in (p.x(), p.y(), p.z()))
 
@@ -57,6 +96,8 @@ def plan_edge_commands(
     segments: Sequence[Segment],
     detect_faces: bool = True,
     eye=None,
+    *,
+    close_cycles: bool = True,
 ) -> list[Command]:
     """Build the ordered command list to add ``segments`` to ``scene``.
 
@@ -64,13 +105,19 @@ def plan_edge_commands(
     ``simulated`` edge list, so planning and execution stay in lock-step.
     Returns a flat list (callers wrap it, possibly alongside their own
     commands such as a tool-managed face, in a single ``CompoundCommand``).
+    ``close_cycles=False`` keeps chord splits but never infers new faces
+    from cycles, for tools that carry existing topology.
     """
     commands: list[Command] = []
-    simulated: list[Edge] = list(scene.edges)
-    faces_snapshot: list[Face] = list(scene.faces)
-    near = _Nearby(simulated, faces_snapshot)
+    simulated: list[Edge] = _PlanEdges(scene.edges)
+    faces_snapshot: list[Face] = _PlanFaces(scene.faces)
+    mesh = getattr(scene, "mesh", None)
+    near = _Nearby(simulated, faces_snapshot,
+                   mesh if mesh is not None and scene.edges is mesh.edges
+                   and scene.faces is mesh.faces else None)
     from core.topology import KeyMemo
     near.key = KeyMemo()            # nothing moves while a plan is made
+    simulated.key = near.key
 
     for a, b in segments:
         if not (_finite(a) and _finite(b)):
@@ -96,11 +143,13 @@ def plan_edge_commands(
             # circle leaves its pieces selectable as the same curve entity.
             e_soft = getattr(edge, "soft", False) or None
             e_curve = getattr(edge, "curve", None)
+            e_poly = getattr(edge, "polygon", False) or None
             for sa, sb in ((edge.a, point), (point, edge.b)):
                 if find_duplicate_edge(near.edges(simulated, sa, sb),
                                        sa, sb) is None:
                     commands.append(
-                        AddEdgeCommand(sa, sb, soft=e_soft, curve=e_curve))
+                        AddEdgeCommand(sa, sb, soft=e_soft, curve=e_curve,
+                                       polygon=e_poly))
                     simulated.append(Edge(sa, sb))
 
             # Carry the split into faces sharing this edge — but not the face
@@ -150,9 +199,154 @@ def plan_edge_commands(
                 simulated.append(Edge(sa, sb))
             if detect_faces:
                 _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye,
-                            near)
+                            near, close_cycles=close_cycles)
 
     return commands
+
+
+class _PlanEdges(list):
+    """A plan's edge list, with the graph the cycle search walks kept
+    beside it: built the first time a cycle is asked for, and following
+    every ``append`` and ``remove`` after that. A plan only ever changes
+    the list through those two."""
+
+    key = None
+    _graph = None
+    #: Since :meth:`follow`: the ids of the edges it had then and has lost,
+    #: and the edges appended since that it still has, in order. The list
+    #: is then the starting edges not in ``_gone``, in their order, and
+    #: ``_added`` after them — which is what lets a box search answer from
+    #: its hits instead of walking the list (:meth:`_Nearby._pick`).
+    _start = None
+    _gone = None
+    _added = None
+
+    def follow(self, start: dict) -> None:
+        """Start keeping ``_gone`` and ``_added``; ``start`` has the id of
+        every edge of the list as it stands, each of them once."""
+        self._start, self._gone, self._added = start, set(), []
+
+    def graph(self):
+        if self._graph is None:
+            from core.topology import CycleGraph, _key
+            self._graph = CycleGraph(self, self.key or _key)
+        return self._graph
+
+    def append(self, edge) -> None:
+        list.append(self, edge)
+        if self._added is not None:
+            self._added.append(edge)
+        if self._graph is not None:
+            self._graph.add(edge)
+
+    def remove(self, edge) -> None:
+        list.remove(self, edge)
+        if self._added is not None:
+            # The first of it went: the starting one if still there (the
+            # appended come after), else the first appended.
+            i = id(edge)
+            if i in self._start and i not in self._gone:
+                self._gone.add(i)
+            else:
+                for k, e in enumerate(self._added):
+                    if e is edge:
+                        del self._added[k]
+                        break
+                else:               # not one of ours: stop following
+                    self._start = self._gone = self._added = None
+        if self._graph is not None and not self._graph.remove(edge):
+            self._graph = None      # built again at the next question
+
+
+class _PlanFaces(list):
+    """A plan's face list. Once followed (:meth:`follow`) it knows how it
+    differs from the faces it started with — which starting places are
+    empty, which hold another face now, what was appended — so a box
+    search answers from its hits (:meth:`_Nearby._pick`). A plan changes
+    it by ``append``, ``remove`` and ``faces[i] = face``; anything else
+    is not followed and the searches walk the list again."""
+
+    _start = None       # id of a starting face -> its place
+    _gone = None        # places left empty
+    _swapped = None     # place -> the face put there since
+    _place = None       # id of a face put in a place -> that place
+    _added = None       # the appended it still has, in order
+
+    def follow(self, start: dict) -> None:
+        """``start``: id -> place (its row in :class:`_Nearby`) of every
+        face of the list as it stands, each of them once."""
+        self._start, self._gone, self._swapped = start, set(), {}
+        self._place, self._added = {}, []
+
+    def _lost(self) -> None:
+        self._start = self._gone = self._swapped = None
+        self._place = self._added = None
+
+    def _place_of(self, face):
+        """The starting place ``face`` stands in now, or ``None``."""
+        i = id(face)
+        r = self._place.get(i)
+        if r is not None and self._swapped.get(r) is face:
+            return r
+        r = self._start.get(i)
+        if r is not None and r not in self._gone and r not in self._swapped:
+            return r
+        return None
+
+    def append(self, face) -> None:
+        list.append(self, face)
+        if self._added is not None:
+            self._added.append(face)
+
+    def remove(self, face) -> None:
+        list.remove(self, face)
+        if self._added is None:
+            return
+        # The first of it went: the one in a starting place, if any (the
+        # appended come after).
+        r = self._place_of(face)
+        if r is not None:
+            self._gone.add(r)
+            self._swapped.pop(r, None)
+            self._place.pop(id(face), None)
+            return
+        for k, f in enumerate(self._added):
+            if f is face:
+                del self._added[k]
+                return
+        self._lost()
+
+    def __setitem__(self, index, face) -> None:
+        if self._added is None or not isinstance(index, int):
+            list.__setitem__(self, index, face)
+            self._lost()
+            return
+        old = self[index]
+        list.__setitem__(self, index, face)
+        r = self._place_of(old)
+        if r is not None and (id(face) in self._place
+                              or self._place_of(face) is not None):
+            r = None                # the same face twice: not followed
+        if r is None:
+            # ``old`` may be an appended one, or twice in the list: which
+            # of them ``index`` was is not known here.
+            self._lost()
+            return
+        self._place.pop(id(old), None)
+        self._swapped[r] = face
+        self._place[id(face)] = r
+
+    def _other(name):
+        def change(self, *args, **kwargs):
+            self._lost()
+            return getattr(list, name)(self, *args, **kwargs)
+        change.__name__ = name
+        return change
+
+    for _name in ("__delitem__", "__iadd__", "__imul__", "clear", "extend",
+                  "insert", "pop", "reverse", "sort"):
+        locals()[_name] = _other(_name)
+    del _name, _other
 
 
 class _Nearby:
@@ -164,9 +358,38 @@ class _Nearby:
     duplicate the segment is kept, so the plan is the one the full lists
     give (tests/test_planner_box_filter.py)."""
 
-    def __init__(self, edges, faces) -> None:
+    def __init__(self, edges, faces, mesh=None) -> None:
         import numpy as np
         self._np = np
+        self._extra: dict = {}
+        # ``mesh``: the one whose edges and faces these are, as they stand
+        # (copies of its lists). Its mirror has the boxes — the same
+        # numbers, without reading two ends per edge and every corner of
+        # every face here (~0.2 s a line inside a 10 000-face group).
+        if (mesh is not None and len(edges) == len(mesh.edges)
+                and len(faces) == len(mesh.faces)):
+            from core import mesh_mirror
+            arr = mesh_mirror.box_rows(mesh)
+            if arr is not None and len(arr) == len(edges) + len(faces):
+                self._items = [*edges, *faces]
+                self._row = dict(zip(map(id, self._items),
+                                     range(len(self._items))))
+                self._arr = arr
+                self._check = mesh_mirror.checking()
+                if (isinstance(edges, _PlanEdges)
+                        and len(self._row) == len(self._items)):
+                    edges.follow(self._row)
+                    self._followed = edges
+                    self._n_edges = len(edges)
+                    if isinstance(faces, _PlanFaces):
+                        faces.follow(self._row)
+                        self._followed_faces = faces
+                if mesh_mirror.checking():
+                    plain = _Nearby(edges, faces)
+                    mesh_mirror.same("planner boxes",
+                                     (arr.tolist(), self._row),
+                                     (plain._arr.tolist(), plain._row))
+                return
         self._items: list = []
         self._row: dict = {}
         rows = []
@@ -183,7 +406,6 @@ class _Nearby:
             rows.append(self._points_box(f.vertices))
         self._arr = (np.asarray(rows, dtype=np.float64) if rows
                      else np.zeros((0, 6)))
-        self._extra: dict = {}
 
     @staticmethod
     def _points_box(pts):
@@ -216,6 +438,14 @@ class _Nearby:
         return (lo[0] - m, lo[1] - m, lo[2] - m,
                 hi[0] + m, hi[1] + m, hi[2] + m)
 
+    #: The plan's edge list this filter follows (see ``_PlanEdges.follow``)
+    #: and how many edges it had; whether to compare every local answer
+    #: with the walk of the list.
+    _followed = None
+    _followed_faces = None
+    _n_edges = 0
+    _check = False
+
     def _pick(self, items, pts):
         np = self._np
         w = self._window(pts)
@@ -223,6 +453,80 @@ class _Nearby:
         mask = ((arr[:, 3] >= w[0]) & (arr[:, 0] <= w[3])
                 & (arr[:, 4] >= w[1]) & (arr[:, 1] <= w[4])
                 & (arr[:, 5] >= w[2]) & (arr[:, 2] <= w[5]))
+        if items is self._followed and items._added is not None:
+            out = self._pick_followed(items, mask, w)
+            if self._check:
+                from core import mesh_mirror
+                mesh_mirror.same("planner edges near",
+                                 list(map(id, out)),
+                                 list(map(id, self._pick_py(items, mask, w))))
+            return out
+        if items is self._followed_faces and items._added is not None:
+            out = self._pick_followed_faces(items, mask, w)
+            if self._check:
+                from core import mesh_mirror
+                mesh_mirror.same("planner faces near",
+                                 list(map(id, out)),
+                                 list(map(id, self._pick_py(items, mask, w))))
+            return out
+        return self._pick_py(items, mask, w)
+
+    def _reaches(self, item, w) -> bool:
+        x0, y0, z0, x1, y1, z1 = self._box(item)
+        return (x1 >= w[0] and x0 <= w[3] and y1 >= w[1]
+                and y0 <= w[4] and z1 >= w[2] and z0 <= w[5])
+
+    def _pick_followed_faces(self, faces, mask, w):
+        """:meth:`_pick_py` for the followed face list: the starting
+        places in order — each with the face it started with (the mask
+        says), another put there since (boxed here) or nothing — then the
+        appended."""
+        known, gone, swapped = self._items, faces._gone, faces._swapped
+        n = self._n_edges
+        rows = [n + r for r in self._np.flatnonzero(mask[n:]).tolist()]
+        if swapped:
+            rows = sorted(set(rows).union(swapped))
+        out = []
+        for r in rows:
+            if r in gone:
+                continue
+            it = swapped.get(r)
+            if it is None:
+                if mask[r]:
+                    out.append(known[r])
+            elif self._reaches_or_known(it, mask, w):
+                out.append(it)
+        for it in faces._added:
+            if self._reaches_or_known(it, mask, w):
+                out.append(it)
+        return out
+
+    def _reaches_or_known(self, it, mask, w) -> bool:
+        # As _pick_py: one boxed at the start is the mask's to say.
+        r = self._row.get(id(it))
+        return bool(mask[r]) if r is not None else self._reaches(it, w)
+
+    def _pick_followed(self, edges, mask, w):
+        """:meth:`_pick_py` for the followed edge list, from the hits
+        alone: the starting edges it still has come first, in their rows'
+        order, then the appended."""
+        known, gone, row = self._items, edges._gone, self._row
+        hits = self._np.flatnonzero(mask[:self._n_edges]).tolist()
+        out = [known[r] for r in hits if id(known[r]) not in gone]
+        for it in edges._added:
+            r = row.get(id(it))
+            if r is not None:       # a starting edge, put back
+                if mask[r]:
+                    out.append(it)
+                continue
+            x0, y0, z0, x1, y1, z1 = self._box(it)
+            if (x1 >= w[0] and x0 <= w[3] and y1 >= w[1]
+                    and y0 <= w[4] and z1 >= w[2] and z0 <= w[5]):
+                out.append(it)
+        return out
+
+    def _pick_py(self, items, mask, w):
+        np = self._np
         known = self._items
         # Boxed at the start (kept alive in ``known``, so an id is never
         # reused): the mask says. The plan's own new pieces are boxed here.
@@ -258,8 +562,145 @@ def _around(near, faces, loop):
     return near.faces_around(faces, loop) if near is not None else faces
 
 
+def _loop_projection(face):
+    """Project onto ``face``'s plane: returns a point -> (u, w) function."""
+    from core.triangulate import plane_axes
+
+    normal = face.normal()
+    origin = face.vertices[0]
+    u, w = plane_axes(normal)
+
+    def proj(p):
+        rel = p - origin
+        return (QVector3D.dotProduct(rel, u), QVector3D.dotProduct(rel, w))
+
+    return proj
+
+
+def _near_segment_2d(p, a, b, tol: float = 1e-4) -> bool:
+    """Whether ``p`` is within ``tol`` metres (the weld grid) of ``a``–``b``:
+    a corner split out of a slanted edge is float32-rounded off its line."""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    sq = dx * dx + dy * dy
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / sq if sq else 0.0
+    t = min(1.0, max(0.0, t))
+    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy) <= tol
+
+
+def _cycle_within_loop(face, loop, cycle) -> bool:
+    """Every cycle vertex lies on ``face``'s plane, inside-or-on ``loop``."""
+    normal = face.normal()
+    origin = face.vertices[0]
+    for p in cycle:
+        if abs(QVector3D.dotProduct(normal, p - origin)) > _PLANAR_TOLERANCE:
+            return False
+    proj = _loop_projection(face)
+    poly = [proj(v) for v in loop]
+    n = len(poly)
+    for p in cycle:
+        q = proj(p)
+        if _strictly_inside_2d(q, poly):
+            continue
+        if not any(_near_segment_2d(q, poly[i], poly[(i + 1) % n])
+                   for i in range(n)):
+            return False
+    return True
+
+
+def _cycle_touches_loop(face, loop, cycle) -> bool:
+    """Some cycle vertex lies on ``loop``'s boundary (vertex or edge)."""
+    proj = _loop_projection(face)
+    poly = [proj(v) for v in loop]
+    n = len(poly)
+    corners = {(round(x, 6), round(y, 6)) for x, y in poly}
+    for p in cycle:
+        q = proj(p)
+        if (round(q[0], 6), round(q[1], 6)) in corners:
+            return True
+        if any(_on_segment_2d(q, poly[i], poly[(i + 1) % n])
+               for i in range(n)):
+            return True
+    return False
+
+
+def _cycle_centroid(cycle):
+    c = QVector3D()
+    for p in cycle:
+        c += p
+    return c / len(cycle)
+
+
+def _cycle_opening_owner(faces, cycle):
+    """The face whose *hole* the cycle wholly re-faces, or ``None``.
+
+    A chord that crosses or grazes a hole makes the cycle finder return the
+    opening's own sub-cycles (the hole loop, or the halves a line through
+    the hole cuts it into). Facing those caps the opening — drawing a line
+    across a slab must leave its hole open (#1407). A cycle another face's
+    solid legitimately fills (a face drawn inside the hole) is not an
+    opening cycle: it belongs to that face.
+    """
+    for f in faces:
+        for hole in f.holes:
+            if _cycle_within_loop(f, hole, cycle):
+                centre = _cycle_centroid(cycle)
+                # Only a face on the opening's own plane fills it: the
+                # solid test projects, and a box's floor is under its lid.
+                if any(g is not f and _point_in_face_solid(g, centre)
+                       for g in faces):
+                    return None
+                return f
+    return None
+
+
+def _cycle_solid_owner(faces, cycle):
+    """The face whose solid region the cycle subdivides, or ``None``."""
+    centre = _cycle_centroid(cycle)
+    for f in faces:
+        if (_cycle_within_loop(f, f.vertices, cycle)
+                and _point_in_face_solid(f, centre)):
+            return f
+    return None
+
+
+def _cycle_partially_covers_hole(faces, cycle) -> bool:
+    """The cycle's interior covers part of a face's hole — but not all of it.
+
+    A chord through a hole's corner makes the cycle finder route a piece
+    cycle straight across the opening (corner to corner), so the cycle's
+    interior swallows a slice of the void. Facing it caps that slice
+    (#1407). A cycle enclosing the hole whole is a different draw (the
+    hole stays a hole of whatever it faces), and mere boundary contact —
+    a chord running along the hole's rim — covers nothing.
+    """
+    shell = Face(list(cycle))
+    proj = _loop_projection(shell)
+    poly = [proj(v) for v in cycle]
+    for f in faces:
+        for hole in f.holes:
+            if not any(_strictly_inside_2d(proj(v), poly) for v in hole):
+                continue
+            if _cycle_within_loop(shell, cycle, hole):
+                continue  # the hole sits wholly inside the cycle
+            return True
+    return False
+
+
+def _cycle_encloses_opening(faces, cycle) -> bool:
+    """The cycle is a piece of a face that holds one of its openings whole.
+
+    A cycle is a bare outline: faced, it stacks a hole-less piece that the
+    plane rebuild reads as a redraw of the mother, and caps the opening. The
+    other side of the chord carves the mother, or the rebuild divides her;
+    both keep the hole (#1407, #1613)."""
+    shell = Face(list(cycle))
+    return any(f.holes and _cycle_within_loop(f, f.vertices, cycle)
+               and any(_cycle_within_loop(shell, cycle, h) for h in f.holes)
+               for f in faces)
+
+
 def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
-                near=None) -> None:
+                near=None, *, close_cycles=True) -> None:
     """Emit the face commands for a freshly added edge ``sa``–``sb``.
 
     Two paths, mutually exclusive:
@@ -288,25 +729,54 @@ def _plan_faces(commands, faces_snapshot, simulated, sa, sb, eye=None,
         for loop in (loop_a, loop_b):
             if is_planar(loop) and not face_exists(
                     _around(near, faces_snapshot, loop), loop):
-                commands.append(AddFaceCommand(loop, attrs=keep))
+                commands.append(AddFaceCommand(loop, attrs=keep,
+                                               auto=close_cycles))
                 faces_snapshot.append(Face(list(loop), attrs=keep))
         return
 
+    if not close_cycles:
+        return
+    claimed: set[int] = set()
     for cycle in find_cycles_through(
             simulated, sa, sb,
-            key=getattr(near, "key", None) if near is not None else None):
-        if is_planar(cycle) and not face_exists(
+            key=getattr(near, "key", None) if near is not None else None,
+            graph=(simulated.graph() if isinstance(simulated, _PlanEdges)
+                   else None)):
+        if not is_planar(cycle) or face_exists(
                 _around(near, faces_snapshot, cycle), cycle):
-            cycle = face_up_or_toward(cycle, eye)
-            commands.append(AddFaceCommand(cycle))
-            faces_snapshot.append(Face(list(cycle)))
+            continue
+        # Never face a cycle that only re-covers an existing face's hole:
+        # the opening must stay open (#1407).
+        if _cycle_opening_owner(faces_snapshot, cycle) is not None:
+            continue
+        # Nor one whose interior swallows part of a hole: leave the region
+        # to the plane rebuild, which traces the true pieces (#1407).
+        if _cycle_partially_covers_hole(faces_snapshot, cycle):
+            continue
+        if _cycle_encloses_opening(faces_snapshot, cycle):
+            continue
+        # One boundary-touching cycle per mother is enough: executing its
+        # AddFaceCommand carves the mother, and the carve's remainder IS
+        # the other side's region. Planning the other side too stacks a
+        # duplicate of that remainder — on a holed mother a hole-less twin
+        # of the piece holding the hole, which the plane rebuild then
+        # misreads as a redraw and caps the hole with (#1407).
+        owner = _cycle_solid_owner(faces_snapshot, cycle)
+        if owner is not None and _cycle_touches_loop(
+                owner, owner.vertices, cycle):
+            if id(owner) in claimed:
+                continue
+            claimed.add(id(owner))
+        cycle = face_up_or_toward(cycle, eye)
+        commands.append(AddFaceCommand(cycle))
+        faces_snapshot.append(Face(list(cycle)))
 
 
 def _scene_has_curves(scene) -> bool:
     return any(getattr(e, "curve", None) is not None for e in scene.edges)
 
 
-def _append_flat_curve_rebuild(scene, commands, points) -> None:
+def _append_flat_curve_rebuild(scene, commands, points, *, close_cycles=True) -> None:
     """Append the deterministic planar-arrangement rebuild after a draw when
     the cycle planner alone cannot produce the expected regions:
 
@@ -331,11 +801,14 @@ def _append_flat_curve_rebuild(scene, commands, points) -> None:
     has_curves = _scene_has_curves(scene)
     verts = [v.position for v in scene.mesh.vertices] + list(points)
     if coplanar_plane(verts) is not None:
-        if has_curves:
-            # Whole-flat drawing with curves: the full rebuild (every minimal
-            # region gets a face — how a lone circle yields its disc).
-            commands.append(RebuildPlanarFacesCommand())
-        elif scene.mesh.faces:
+        # A flat drawing takes the scoped rebuild with coverage semantics
+        # whether it carries curves or not. It used to take the FULL rebuild
+        # once a circle was anywhere on it, and that gives every minimal
+        # region a face: any line drawn afterwards refilled every hole the
+        # user had cut, and with straight lines only the same drawing kept
+        # them open (#1702). The drawn loop's own face (the planner's, or
+        # the Circle tool's) provides the coverage for the new regions.
+        if scene.mesh.faces:
             # Whole-flat, straight edges only, faces present: the SCOPED
             # rebuild with coverage semantics. Two overlapping rectangles must
             # split into three regions (the classic behaviour) — the planner leaves
@@ -488,6 +961,8 @@ def build_add_edges(
     extra: Iterable[Command] = (),
     eye=None,
     plane_rebuild: bool = False,
+    *,
+    preserve_faces: bool = False,
 ) -> Command:
     """Batch convenience: many drawn edges (+ optional ``extra`` commands such
     as a tool-managed face) → one atomic command. ``eye`` (the camera's
@@ -496,18 +971,27 @@ def build_add_edges(
     ``plane_rebuild``: a tool that owns its face (the Rectangle) asks for
     the plane it lands on to be rebuilt, as a drawn Line has been since
     July — drawn over a ring on walls it stacked a full face on the ring
-    instead of filling the hole (#538)."""
+    instead of filling the hole (#538).
+
+    ``preserve_faces``: copied geometry supplies its own faces. Split faces
+    the edges cross, but do not face empty cycles or globally heal the mesh.
+    Rebuild coverage only for cuts or an explicitly requested plane rebuild;
+    callers must keep isolated copies out of the planner (#1087).
+    """
     commands = plan_edge_commands(scene, segments, detect_faces=detect_faces,
-                                  eye=eye)
+                                  eye=eye, close_cycles=not preserve_faces)
     commands.extend(extra)
     _append_active_tag(scene, commands)
     points = [p for seg in segments for p in seg]
-    _append_flat_curve_rebuild(scene, commands, points)
-    if plane_rebuild:
-        _append_face_plane_rebuild(scene, commands, points)
+    cuts = any(isinstance(c, (DeleteFaceCommand, DeleteEdgesCommand)) for c in commands)
+    if not preserve_faces or cuts or plane_rebuild:
+        _append_flat_curve_rebuild(scene, commands, points,
+                                   close_cycles=not preserve_faces)
+        if plane_rebuild:
+            _append_face_plane_rebuild(scene, commands, points)
     if len(commands) == 1 and not _scene_has_curves(scene):
         return commands[0]
-    return SnapshotCompound(commands)
+    return SnapshotCompound(commands, heal=not preserve_faces)
 
 
 def divide_edges(mesh, edges, n: int) -> int:

@@ -1,25 +1,25 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
-# Ověření vydání 0.1 alfa 3
+# Ověření vydání 0.1 alfa 4
 
-Základ IngeTrazo v0.6.0, Windows, Python 3.12. Původní zdroje byly sloučeny
-se zachováním úprav EnergySketch. Pět konfliktů zasáhlo spuštění, hlavní okno,
-rozhraní rozšíření a AI; kombinují nové projektové karty s českým profilem,
-brandingem, modelovacími instrukcemi a kapátkem pro všechny karty.
+Základ IngeTrazo **v0.6.4.2**, Windows x64, Python 3.12 / Qt 6.11.2.
+Sloučení zachovává český profil, ArchControl, vlastní rozložení a 114 zvolených ikon.
+Nativní jádro pochází z nezměněného oficiálního Windows archivu 0.6.4.2;
+SHA-256 ověřuje `scripts/archenergy_fetch_native.py`. Odpovídající Rust zdroje
+jsou v `rust/ingetrazo_core` a veřejný zdrojový snímek je pod tagem vydání.
 
-Český katalog má 3326 požadovaných a 3328 přeložených položek, bez strukturálních
-chyb. Přesné výsledky regresí změněných částí upstreamu, ArchControlu, projektových
-karet a skutečného Windows sestavení uvádí **VALIDATION.json přiložený k vydání**.
-Samotná kontrola překladu nenahrazuje jazykovou revizi a úspěch vybraných regresí
-neznamená úspěch celé upstream sady.
+Český katalog obsahuje 4783 položek pro 4767 požadovaných klíčů. Kontrola klíčů,
+placeholderů a odřádkování prošla. Sada zahrnuje syntetické testy ArchControlu,
+rozložení, ikon, AI/MCP a vybrané nové testy dynamických komponent, polí kopií,
+mračen bodů, proměnných, nativního výpočetního jádra a ukládání IGZ.
+Skutečné Windows sestavení se ověřuje také otevřením modelu, porovnáním tří CSV
+před/po IGZ, vykreslením OpenGL, načtením ikon a přibaleným MCP serverem.
+Přesné výsledky a rozsah uvádí `VALIDATION.json` přiložený k vydání.
+Úplná upstream sada nebyla v rámci této aktualizace spuštěna.
 
-Nativní jádro pochází z nezměněného oficiálního archivu IngeTrazo v0.6.0,
-jehož SHA-256 kontroluje scripts/archenergy_fetch_native.py. Zdroje jádra jsou
-v rust/ingetrazo_core. BUILD-MANIFEST.json v balíčku uvádí odpovídající veřejný
-zdrojový commit a součty distribuovaných souborů.
+Při porovnávání 28 kontrolních importů se sledují jména materiálů a komponent
+a kontrolní součty vstupů; metadata mají další nezávislé referenční kontroly.
+Zákaznické modely, jejich exporty, snímky, lokální protokoly ani přístupové údaje
+nejsou součástí veřejných zdrojů a balíčku. Kontroly používají oddělené profily.
 
-Zákaznické modely, exporty, interní historie, tajné údaje ani lokální diagnostické
-protokoly se nepublikují. Kontroly běží v samostatných dočasných profilech.
-Vstupní modely a otevřené uživatelské dokumenty zůstávají beze změny.
-
-Jde o **alfa verzi**. Známá omezení modelování a praktický návod uvádí
-ARCHENERGY.md a RELEASES.md. Kontrolujte vlastní model a získané výměry.
+Jde o **alfa verzi**. Výsledné výměry a vlastní model vždy zkontrolujte.
+Živé napojení na produkční APP se při vydání nepřipojovalo.
