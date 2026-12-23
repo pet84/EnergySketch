@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # EnergySketch — návod a stav
 
-Alfa verze 0.1 alfa 4, stav k 29. 11. 2026; základ IngeTrazo 0.6.4.2. EnergySketch je upravená verze IngeTrazo;
+Alfa verze 0.1 alfa 5, stav k 23. 12. 2026; základ IngeTrazo 0.6.4.2. EnergySketch je upravená verze IngeTrazo;
 původní autoři zůstávají uvedeni v AUTHORS a licence v LICENSE.
 
 ## Běžná práce

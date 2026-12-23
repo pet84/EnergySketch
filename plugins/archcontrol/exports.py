@@ -151,16 +151,15 @@ def energy_rows(rows):
         key = tuple([zone, typ, *(_string(row[i]) for i in (3, 4, 5, 6, 7, 8)), orient, slope, name])
         area = _ruby_float(row[10])
         window = typ in WINDOW_TYPES
-        # Width = area, height = 1 for every opening (windows and doors),
-        # otherwise Energie sets height 0 and the door area counts as 0.
-        # Energie reads "Plocha" of an opening as a piece count -> always 1.
+        # Openings (windows and doors, Petr 10 Nov 2026): in Energie width = the
+        # whole row area, height 1 m, 1 piece. For openings Energie takes column 2
+        # ("Plocha") as the width and column 3 ("Šířka") as the PIECE COUNT rounded
+        # to whole pieces: Plocha 1 / Šířka 112,32 gave 1 x 1 m x 112 pcs (Kačerov).
+        # Hence Plocha = m², Šířka = 1, Výška = 1 (without height doors count 0 m²).
         opening = typ in OPENING_TYPES
         if key in groups:
             current = groups[key]
-            if not opening:
-                current["Plocha"] = f"{float(current['Plocha']) + area:.2f}"
-            if opening:
-                current["Šířka"] = f"{float(current['Šířka']) + area:.2f}"
+            current["Plocha"] = f"{float(current['Plocha']) + area:.2f}"
         else:
             u = _string(row[5]).strip()
             if not u or _ruby_float(u.replace(",", ".")) <= 0:
@@ -168,8 +167,8 @@ def energy_rows(rows):
             code = "O" if typ in OPENING_TYPES else "P" if typ in FLOOR_TYPES else "N" if typ in UNHEATED_TYPES else "S"
             outdoor = code in ("S", "O")  # outdoor envelope and openings: b = 1 and shading factors
             groups[key] = {
-                "Název": name, "Plocha": "1" if opening else f"{area:.2f}",
-                "Šířka": f"{area:.2f}" if opening else "", "Výška": "1" if opening else "",
+                "Název": name, "Plocha": f"{area:.2f}",
+                "Šířka": "1" if opening else "", "Výška": "1" if opening else "",
                 "Orientace": orient, "Sklon": slope, "U": u,
                 "g": _string(row[6]) if window else "",
                 "Kor. činitel zasklení": "0.75" if window else "",

@@ -14,8 +14,8 @@ otevřeném programu. Samotný EnergySketch lze používat bez povinného předp
 
 ## Stav projektu
 
-Alfa verze **0.1 alfa 4**, založená na IngeTrazo **0.6.4.2**.
-[Stažení pro Windows](https://github.com/pet84/EnergySketch/releases/tag/v0.1.0-alfa.4)
+Alfa verze **0.1 alfa 5**, založená na IngeTrazo **0.6.4.2**.
+[Stažení pro Windows](https://github.com/pet84/EnergySketch/releases/tag/v0.1.0-alfa.5)
 a [produktová stránka](https://energyapp.cz/energysketch).
 Naše sestavení je ověřované na Windows; ostatní platformy vyžadují další ověření.
 

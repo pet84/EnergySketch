@@ -40,7 +40,7 @@ def test_energy_has_20_columns_and_correct_zone_window_fields():
     table = parse(data, ";")
     assert len(table) == 3
     assert all(len(row) == 20 for row in table)
-    assert table[1] == ["OD-1-U0.9-G0.5-S3-Okno", "1", "1,00", "1", "S", "90,0",
+    assert table[1] == ["OD-1-U0.9-G0.5-S3-Okno", "1,00", "1", "1", "S", "90,0",
                         "0,9", "0,5", "0,75", "1,5", "OD", "O", "2", "Zóna 2", "1", "0,75", "1", "1", "1", "0,50"]
     assert table[2][6] == "999"  # Ruby's unknown-U sentinel
     assert table[2][11] == "S"
@@ -125,12 +125,13 @@ def test_energy_csv_text_columns_are_clean_and_doors_have_width():
             assert not any(c in row[i] for c in ",<>&{}")
     door = next(row for row in table[1:] if row[10] == "DO")
     assert door[0] == "DO-1-U1.2-Dveře pod vstup nad a (sklep)"
-    # Energie reads Plocha of an opening as a piece count: 1 piece, area = Šířka x Výška
-    assert door[1:4] == ["1", "2,00", "1"]
+    # Energie takes Plocha of an opening as the width and Šířka as the piece count:
+    # Plocha = m², Šířka 1 (1 piece), Výška 1 m (Petr 10 Nov 2026)
+    assert door[1:4] == ["2,00", "1", "1"]
     assert door[7:9] == ["", ""]  # g and glazing factor stay window-only
     window = next(row for row in table[1:] if row[10] == "OD")
     assert window[0] == "OD-1-U0.9-G0.5-S3-Okno 1.2x1.5 – m2K"
-    assert window[1:4] == ["1", "1,00", "1"]
+    assert window[1:4] == ["1,00", "1", "1"]
     assert window[7:9] == ["0,5", "0,75"]
     wall = next(row for row in table[1:] if row[10] == "SO")
     assert wall[13] == "Zóna 3 – A a B"

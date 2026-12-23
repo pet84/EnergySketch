@@ -1,6 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # Veřejná vydání
 
+## 0.1 alfa 5 — 23. 12. 2026
+
+Oprava exportu **CSV Energie po zónách**: okna a dveře se zapisují jako
+Plocha = skutečná plocha v m², Šířka = 1 a Výška = 1. Alfa 4 zapisovala plochu
+do sloupce Šířka, který se při obvyklém nastavení importu do programu Energie
+čte jako počet kusů. CSV s okny nebo dveřmi z alfy 4 proto vyexportujte znovu.
+Opravena je i nápověda k importu výplní: šířka 2., počet 3. a výška 4. sloupec.
+Ostatní konstrukce a další dva CSV exporty se nemění. Základ zůstává IngeTrazo 0.6.4.2.
+
+Windows ZIP `EnergySketch-0.1-alfa5.zip` patří k tagu `v0.1.0-alfa.5`.
+Rozbalte celou složku a spusťte `EnergySketch.exe`; zachovejte `_internal`.
+Jde o alfa verzi. Rozsah ověření: PUBLICATION.md a přiložený VALIDATION.json.
+
 ## 0.1 alfa 4 — 29. 11. 2026
 
 Základ IngeTrazo **0.6.4.2**. Rychlejší výpočetní jádro Rust, dynamické

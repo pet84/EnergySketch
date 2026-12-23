@@ -1,5 +1,15 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
-# Ověření vydání 0.1 alfa 4
+# Ověření vydání 0.1 alfa 5
+
+Alfa 5 opravuje rozměry oken a dveří v CSV exportu pro Energii a související
+nápovědu. Základ i nativní jádro jsou stejné jako v alfě 4. Znovu proběhly testy
+ArchControlu, rozložení a ikon, kontrola češtiny a kontrola skutečného Windows
+sestavení: otevření modelu, tři CSV před/po IGZ a vykreslení OpenGL. Proti alfě 4
+se CSV pro Energii liší jen prohozením sloupců Plocha a Šířka u výplní otvorů,
+zbylá dvě CSV jsou beze změny. Import do programu Energie nebyl součástí ověření.
+Testy převzatých částí IngeTrazo a kontrolní importy uvedené níže se vztahují k alfě 4.
+
+## Ověření základu převzatého z alfy 4
 
 Základ IngeTrazo **v0.6.4.2**, Windows x64, Python 3.12 / Qt 6.11.2.
 Sloučení zachovává český profil, ArchControl, vlastní rozložení a 114 zvolených ikon.
