@@ -646,6 +646,21 @@ def section_slice_context_menu(service, menu, selection):
     menu.insertAction(anchor, action)
 
 
+def _editing_inside_component(scene):
+    """Whether the open group is a component or sits inside one.
+
+    Kept from IngeTrazo 0.6.4.2 (core.outliner), removed there in 0.6.6: a slice
+    made there would change a shared definition, so it stays refused.
+    """
+    from core.outliner import in_component
+    stack = getattr(scene, "_edit_stack", None) or ()
+    if any(level.get("share") is not None or level.get("definition") is not None
+           for level in stack):
+        return True
+    context = getattr(scene, "edit_group", None)
+    return context is not None and in_component(scene.groups, context)
+
+
 class PanelService:
     """Host API boundary used by the Qt panel, separate from business logic."""
 
@@ -657,8 +672,7 @@ class PanelService:
         scene = self.app.scene
         if plane not in scene.section_planes:
             raise ValueError("Rovina řezu už není v dokumentu.")
-        from core.outliner import editing_inside_component
-        if editing_inside_component(scene):
+        if _editing_inside_component(scene):
             raise ValueError("Nejprve ukončete úpravy komponenty; průřez pak vytvořte v modelu.")
         group = build_section_slice(scene, plane)
         self.app.viewport.history.execute(SectionSliceCommand(scene, group))

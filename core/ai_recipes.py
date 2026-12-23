@@ -83,9 +83,24 @@ transformaci namísto společných vrcholů definice.
 - KAMERA: viewport.camera.target/distance/yaw/pitch; úhly jsou v RADIÁNECH. \
 viewport.update(). Přehled celého modelu: viewport.window()._on_zoom_extents().
 - VÝKRES (list pro tisk, nikoli hladina): c = sheet("Půdorys", paper="A3", landscape=True). \
-Vytvoří list s pohledem, dostupný v kartách výkresů. Smazání: scene.compositions.remove(c).
+Vytvoří list s pohledem, dostupný v kartách výkresů. Smazání: scene.compositions.remove(c). \
+K ÚPRAVÁM listů použij stabilní rozhraní sheets (pořadí od 1): sheets.list(), \
+sheets.get("Půdorys"), sheets.add_frame("Půdorys", view="Řez A", scale=50, \
+fit="content"), sheets.update_frame(...), sheets.set_title_block("all", \
+fields=[["PROJEKT", "{proyecto}"]]), sheets.list_scenes(), \
+sheets.update_scene(e, name=...), sheets.update("Půdorys", folder="Výkresy"), \
+sheets.create_set("Střecha", sheets=["Půdorys", "Půdorys střechy"]). \
+Nepoužívej soukromé metody _xxx skladače výkresů.
+- RÁMEC POHLEDU na listu: f = c.frames[0]; f.view_key = "scene:<název>" \
+použije uloženou scénu (přesný název z list_scenes), "std:top"/"std:front"/… \
+standardní pohled a "__current__" živou kameru. Scéna v perspektivě \
+potřebuje také f.perspective = True.
 - HLADINA: ly = Layer("Stěny"); layers.append(ly); g.layer = "Stěny". \
 Do layers patří objekty Layer, nikoli řetězce.
+- FYZIKA (tuhá tělesa, jen když app.physics_available): from \
+views.extension_api import ExtensionApp; app = \
+ExtensionApp(viewport.window(), "ai"); w = app.physics_world() — pevný model; \
+b = w.add_box((x,y,z), (cx,cy,cz)); w.step(1/60); b.position. Nejde o statický výpočet.
 - print(...) stručně vypíše ověřená data. Výpis se vrací modelu každý krok.
 Zachovávej existující zóny, materiály a metadata ArchControlu. Neodhaduj \
 energetické vlastnosti U/g jako doložené hodnoty. Při úpravě existujícího \
@@ -168,9 +183,26 @@ viewport.update(). Frame the whole model: viewport.window()._on_zoom_extents().
 - SHEET (a composer page to print; «sheet»/«layout»/«lámina», it is NOT \
 a layer): c = sheet("Plan", paper="A3", landscape=True) — creates it with \
 a view frame and it shows up in the sheet tabs on its own. Delete: \
-scene.compositions.remove(c) (at least one stays if there was one).
+scene.compositions.remove(c) (at least one stays if there was one). To \
+EDIT sheets use the stable sheets API (places count from 1): sheets.list(), \
+sheets.get("Plan"), sheets.add_frame("Plan", view="Section A", scale=50, \
+fit="content"), sheets.update_frame(...), sheets.set_title_block("all", \
+fields=[["PROJECT", "{proyecto}"]]), sheets.list_scenes(), \
+sheets.update_scene(e, name=...) (the frames follow the new name), \
+sheets.update("Plan", folder="Plans") (folders), \
+sheets.create_set("Roof", sheets=["Plan", "Roof plan"]) (sets of sheets \
+per recipient) — never the composer's _private methods.
+- A sheet's VIEW FRAME: f = c.frames[0]; f.view_key = "scene:<name>" \
+fills it with that saved scene (the exact name from list_scenes), \
+"std:top"/"std:front"/… with a standard view and "__current__" with the \
+live camera. A scene in perspective also needs f.perspective = True \
+(otherwise it comes out parallel and cropped).
 - LAYER / TAG: ly = Layer("Walls"); layers.append(ly); g.layer = \
 "Walls". Only Layer objects go into layers, never strings.
+- PHYSICS (rigid bodies, if app.physics_available): from \
+views.extension_api import ExtensionApp; app = \
+ExtensionApp(viewport.window(), "ai"); w = app.physics_world() — the model, \
+fixed; b = w.add_box((x,y,z), (cx,cy,cz)); w.step(1/60); b.position.
 - print(...) to report data (keep it short: the result travels every \
 turn).
 - Name the returned house groups in order (walls, floor, joinery, roof): \

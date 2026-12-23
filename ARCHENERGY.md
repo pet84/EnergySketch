@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # EnergySketch — návod a stav
 
-Alfa verze 0.1 alfa 5, stav k 23. 12. 2026; základ IngeTrazo 0.6.4.2. EnergySketch je upravená verze IngeTrazo;
+Alfa verze 0.1 alfa 6, stav k 23. 12. 2026; základ IngeTrazo 0.6.6. EnergySketch je upravená verze IngeTrazo;
 původní autoři zůstávají uvedeni v AUTHORS a licence v LICENSE.
 
 ## Běžná práce
@@ -91,6 +91,14 @@ run_python, screenshot, undo a redo. `--no_mcp_python` vypíná run_python.
 MCP používá UTF-8 a podporuje také režim bez okna. ASTRA LIVE tento MCP pomocník nepotřebuje.
 Kódy stran nativního house jsou anglické: **N = sever, S = jih, W = západ, E = východ**.
 Osa +Y je výchozí sever; orientaci otočeného importu je nutné ověřit.
+
+## Novinky základu 0.6.6
+
+Závěsy a otevírání dveří, oken a zásuvek, procházka modelem s postavou,
+šablony projektů, nové Předvolby s hledáním, tabulka BIM, sady výkresů,
+hybridní pohledy na výkresech, živé booleovské operace, úhlová kóta, úpravy
+terénu a export do SKP 2017. Render Studio vyžaduje samostatně nainstalovaný Blender.
+Přímé uložení pracovního dokumentu zůstává ve formátu IGZ; SKP 2017 je export.
 
 ## Novinky základu 0.6.4.2
 

@@ -1,15 +1,19 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
-# Ověření vydání 0.1 alfa 5
+# Ověření vydání 0.1 alfa 6
 
-Alfa 5 opravuje rozměry oken a dveří v CSV exportu pro Energii a související
-nápovědu. Základ i nativní jádro jsou stejné jako v alfě 4. Znovu proběhly testy
-ArchControlu, rozložení a ikon, kontrola češtiny a kontrola skutečného Windows
-sestavení: otevření modelu, tři CSV před/po IGZ a vykreslení OpenGL. Proti alfě 4
-se CSV pro Energii liší jen prohozením sloupců Plocha a Šířka u výplní otvorů,
-zbylá dvě CSV jsou beze změny. Import do programu Energie nebyl součástí ověření.
-Testy převzatých částí IngeTrazo a kontrolní importy uvedené níže se vztahují k alfě 4.
+Základ IngeTrazo **v0.6.6**, Windows x64, Python 3.12 / Qt 6.11.3, OpenSKP 1.9.0.
+Nativní jádro pochází z nezměněného oficiálního Windows archivu 0.6.6, SHA-256
+ověřuje `scripts/archenergy_fetch_native.py`. Český katalog má 5624 položek pro
+5606 požadovaných klíčů. Prošly testy ArchControlu, rozložení a ikon a vybrané
+testy základu: IGZ, import SKP, MCP, malování, nativní jádro, dynamické komponenty,
+pole kopií, závěsy, BIM, sady výkresů a Předvolby. Úplná upstream sada spuštěna nebyla.
+Skutečné Windows sestavení: otevření modelů, tři CSV před/po IGZ shodná s alfou 5,
+vykreslení OpenGL, jádro Rust, ikony, kapátko, průřez a MCP bez okna.
+Import do programu Energie, živé napojení na produkční APP, Render Studio
+s Blenderem a export do SKP 2017 v cílovém programu ověřeny nebyly.
+Přesné výsledky uvádí `VALIDATION.json` přiložený k vydání.
 
-## Ověření základu převzatého z alfy 4
+## Historie: ověření alfy 4
 
 Základ IngeTrazo **v0.6.4.2**, Windows x64, Python 3.12 / Qt 6.11.2.
 Sloučení zachovává český profil, ArchControl, vlastní rozložení a 114 zvolených ikon.

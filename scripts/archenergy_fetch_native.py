@@ -2,7 +2,7 @@
 # © 2026 ArchEnergy s.r.o.
 """Fetch the unmodified Rust kernel from the verified upstream Windows release.
 
-The kernel sources are exactly rust/ingetrazo_core at v0.6.4.2. Only the
+The kernel sources are exactly rust/ingetrazo_core at v0.6.6. Only the
 abi3 Python package is extracted; the upstream application is not installed.
 """
 from pathlib import Path
@@ -12,13 +12,13 @@ import urllib.request
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
-TAG = 'v0.6.4.2'
+TAG = 'v0.6.6'
 URL = f'https://github.com/ingelibre/ingetrazo/releases/download/{TAG}/ingetrazo-windows.zip'
-SHA256 = 'ca733d8fa42ad31b41f7611ba41ab7b62181d6355a17939c4abf0dfe1780f379'
+SHA256 = '698303fe12560e87a4caf2d353b96e952c68f25180cb0dbde2d050ae2e592d12'
 
 
 def main():
-    archive = ROOT / '.venv/build-downloads/ingetrazo-windows-0.6.4.2.zip'
+    archive = ROOT / '.venv/build-downloads/ingetrazo-windows-0.6.6.zip'
     archive.parent.mkdir(parents=True, exist_ok=True)
     if not archive.is_file():
         request = urllib.request.Request(URL, headers={'User-Agent':'EnergySketch-build'})
@@ -27,7 +27,7 @@ def main():
                 output.write(chunk)
     with archive.open('rb') as stream:
         assert hashlib.file_digest(stream, 'sha256').hexdigest() == SHA256, 'Upstream archive SHA256 mismatch'
-    target = ROOT / 'vendor/native-windows-0642'
+    target = ROOT / 'vendor/native-windows-066'
     extracted = []
     with zipfile.ZipFile(archive) as source:
         for info in source.infolist():
@@ -47,7 +47,7 @@ def main():
             extracted.append({'archive_path':info.filename, 'path':str(dest.relative_to(target)), 'sha256':hashlib.sha256(data).hexdigest(), 'bytes':len(data)})
     assert any(item['path'].endswith('.pyd') for item in extracted), 'No native kernel in archive'
     report = {'upstream_tag':TAG, 'url':URL, 'archive_sha256':SHA256, 'files':extracted}
-    (ROOT / 'output/archenergy/upgrade-0642-native.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
+    (ROOT / 'output/archenergy/upgrade-066-native.json').write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(report, indent=2))
 
 

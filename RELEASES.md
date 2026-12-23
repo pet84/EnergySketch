@@ -1,6 +1,18 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later; © 2026 ArchEnergy s.r.o. -->
 # Veřejná vydání
 
+## 0.1 alfa 6 — 23. 12. 2026
+
+Základ IngeTrazo **0.6.6** (předtím 0.6.4.2). Závěsy a otevírání dveří a oken,
+procházka modelem, šablony projektů, nové Předvolby, tabulka BIM, sady výkresů,
+hybridní pohledy, živé booleovské operace, úpravy terénu a export do SKP 2017.
+Doplněno 841 českých textů. Zachovány ArchControl, tři CSV exporty, vlastní
+rozložení a 114 ikon. Obsahuje opravu oken a dveří v CSV pro Energii z alfy 5.
+
+Windows ZIP `EnergySketch-0.1-alfa6.zip` patří k tagu `v0.1.0-alfa.6`.
+Rozbalte celou složku a spusťte `EnergySketch.exe`; zachovejte `_internal`.
+Jde o alfa verzi. Rozsah ověření: PUBLICATION.md a přiložený VALIDATION.json.
+
 ## 0.1 alfa 5 — 23. 12. 2026
 
 Oprava exportu **CSV Energie po zónách**: okna a dveře se zapisují jako
@@ -10,9 +22,7 @@ do sloupce Šířka, který se při obvyklém nastavení importu do programu Ene
 Opravena je i nápověda k importu výplní: šířka 2., počet 3. a výška 4. sloupec.
 Ostatní konstrukce a další dva CSV exporty se nemění. Základ zůstává IngeTrazo 0.6.4.2.
 
-Windows ZIP `EnergySketch-0.1-alfa5.zip` patří k tagu `v0.1.0-alfa.5`.
-Rozbalte celou složku a spusťte `EnergySketch.exe`; zachovejte `_internal`.
-Jde o alfa verzi. Rozsah ověření: PUBLICATION.md a přiložený VALIDATION.json.
+Alfa 5 byla jen interní sestavení, veřejně nevyšla.
 
 ## 0.1 alfa 4 — 29. 11. 2026
 
